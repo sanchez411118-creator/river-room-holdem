@@ -1,11 +1,14 @@
-const hostedApi = "https://river-room-holdem.cubicbride.chatgpt.site";
-const local = ["localhost", "127.0.0.1"].includes(location.hostname);
-const origin = local ? location.origin : hostedApi;
+import { closeDirectRoom, directRoomRequest } from "./direct.mjs";
+
+const origin = location.origin;
+export const directRooms = location.hostname.endsWith(".github.io");
+export { closeDirectRoom };
 const roomPattern = /^[2-9A-HJ-NP-Z]{8}$/;
 
 export const validRoomCode = code => roomPattern.test(code);
 
 export async function roomRequest(path, { token, data } = {}) {
+  if (directRooms) return directRoomRequest(path, { token, data });
   const headers = {};
   if (token) headers.Authorization = `Bearer ${token}`;
   if (data) headers["Content-Type"] = "application/json";

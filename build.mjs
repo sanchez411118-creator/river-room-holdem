@@ -7,6 +7,8 @@ const types = {
   "room.css": "text/css; charset=utf-8",
   "room.mjs": "text/javascript; charset=utf-8",
   "online.mjs": "text/javascript; charset=utf-8",
+  "direct.mjs": "text/javascript; charset=utf-8",
+  "rooms.mjs": "text/javascript; charset=utf-8",
   "poker.mjs": "text/javascript; charset=utf-8",
 };
 const assets = Object.fromEntries(await Promise.all(Object.entries(types).map(async ([name, type]) =>

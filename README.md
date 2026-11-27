@@ -4,9 +4,9 @@ River Room is a six-seat, no-limit Texas Hold’em game. Play with friends or co
 
 ## Play
 
-[Open the online game](https://river-room-holdem.cubicbride.chatgpt.site/). Choose **Play with friends**, create a room, and share the invite. The host starts the game. Friends can also take open seats between hands. Computer opponents occupy open seats, and each human turn has a 45-second timer.
+[Play on GitHub Pages](https://sanchez411118-creator.github.io/river-room-holdem/). Choose **Play with friends**, create a room, and share the invite. The host starts the game. Friends can also take open seats between hands. Computer opponents occupy open seats, and each human turn has a 45-second timer.
 
-Solo browser play requests a shuffled deck from the [Deck of Cards API](https://deckofcardsapi.com/). If the deck is unavailable or invalid, it uses a local shuffle with Web Crypto. Online rooms shuffle on the server and reveal each player's private cards only to that player until showdown.
+Solo browser play requests a shuffled deck from the [Deck of Cards API](https://deckofcardsapi.com/). If the deck is unavailable or invalid, it uses a local shuffle with Web Crypto. Rooms reveal each player's private cards to that player until showdown. On GitHub Pages, [PeerJS](https://peerjs.com/server/cloud) connects players directly and the host's browser runs the room. Keep the host tab open. Some networks may prevent WebRTC connections. The [server-hosted edition](https://river-room-holdem.cubicbride.chatgpt.site/) uses the HTTP room API.
 
 ## Run locally
 
@@ -46,4 +46,4 @@ curl -X POST http://127.0.0.1:8787/api/tables/TABLE_ID/action \
 
 Supply the returned seat token as an `Authorization: Bearer TOKEN` header after joining. For start, action, and next requests, pass the current `revision`. The action format matches the solo API. A 409 carrying an updated view means the caller should replace its local state before retrying.
 
-`npm start` runs both APIs locally. Multiplayer uses in-memory rooms locally and D1 on the hosted Worker. To build the Worker bundle, run `npm run build`. A GitHub Pages copy uses the hosted room API and can run solo directly in the browser.
+`npm start` runs both APIs locally. Multiplayer uses in-memory rooms locally and D1 on the hosted Worker. To build the Worker bundle, run `npm run build`.

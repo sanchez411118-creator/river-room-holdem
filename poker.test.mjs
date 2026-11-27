@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { once } from "node:events";
+import { EventEmitter, once } from "node:events";
 import { Table, CARDS, bestHand, botMove, compareHands, loadDeck, shuffledDeck } from "./poker.mjs";
 import { createRoomServer } from "./server.mjs";
 
@@ -178,4 +178,56 @@ test("two friends join one table and see only their own hole cards", async t => 
   const action = await request(path + "/action", { token: inTurn, data });
   assert.equal(action.status, 200);
   assert.equal((await request(path, { token: outOfTurn })).body.revision, data.revision + 1);
+});
+
+test("GitHub Pages transport runs a shared room over a peer data channel", async t => {
+  const registry = new Map();
+  let index = 0;
+  class Link extends EventEmitter {
+    open = false;
+    send(packet) { queueMicrotask(() => this.remote.emit("data", structuredClone(packet))); }
+  }
+  class SimulatedPeer extends EventEmitter {
+    constructor(id) {
+      super();
+      this.id = typeof id === "string" ? id : `guest-${++index}`;
+      registry.set(this.id, this);
+      queueMicrotask(() => this.emit("open", this.id));
+    }
+    connect(id) {
+      const incoming = new Link();
+      const outgoing = new Link();
+      incoming.remote = outgoing;
+      outgoing.remote = incoming;
+      queueMicrotask(() => {
+        registry.get(id).emit("connection", incoming);
+        incoming.open = outgoing.open = true;
+        incoming.emit("open");
+        outgoing.emit("open");
+      });
+      return outgoing;
+    }
+    destroy() { registry.delete(this.id); }
+  }
+  globalThis.Peer = SimulatedPeer;
+  const host = await import("./direct.mjs?host");
+  const guest = await import("./direct.mjs?guest");
+  t.after(() => { host.closeDirectRoom(); guest.closeDirectRoom(); delete globalThis.Peer; });
+  const table = await host.directRoomRequest("", { data: { name: "Host" } });
+  const path = `/${table.code}`;
+  const joined = await guest.directRoomRequest(`${path}/join`, { data: { name: "Guest" } });
+  assert.equal(joined.you, 1);
+  assert.equal((await host.directRoomRequest(path, { token: table.token })).seats[1].name, "Guest");
+  let playing = await host.directRoomRequest(`${path}/start`, { token: table.token, data: { revision: joined.revision } });
+  for (let hand = 0; playing.ended && hand < 12; hand++) {
+    playing = await host.directRoomRequest(`${path}/next`, { token: table.token, data: { revision: playing.revision } });
+  }
+  const remote = await guest.directRoomRequest(path, { token: joined.token });
+  assert.deepEqual(remote.seats[0].cards, ["back", "back"]);
+  assert.equal(remote.revision, playing.revision);
+  const current = playing.actor === 0 ? [host, table] : [guest, joined];
+  const after = await current[0].directRoomRequest(`${path}/action`, { token: current[1].token, data: {
+    revision: playing.revision, type: "fold",
+  } });
+  assert.equal(after.revision, playing.revision + 1);
 });

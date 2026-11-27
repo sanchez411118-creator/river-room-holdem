@@ -11,6 +11,8 @@ const assets = new Map([
   ["/room.mjs", ["room.mjs", "text/javascript; charset=utf-8"]],
   ["/poker.mjs", ["poker.mjs", "text/javascript; charset=utf-8"]],
   ["/online.mjs", ["online.mjs", "text/javascript; charset=utf-8"]],
+  ["/direct.mjs", ["direct.mjs", "text/javascript; charset=utf-8"]],
+  ["/rooms.mjs", ["rooms.mjs", "text/javascript; charset=utf-8"]],
 ]);
 const ttl = 60 * 60 * 1000;
 const port = Number(process.env.PORT || 8787);

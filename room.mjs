@@ -1,5 +1,5 @@
 import { Table, bestHand, botMove, loadDeck } from "./poker.mjs";
-import { roomRequest, validRoomCode } from "./online.mjs";
+import { closeDirectRoom, directRooms, roomRequest, validRoomCode } from "./online.mjs";
 
 const byId = id => document.getElementById(id);
 const numbers = new Intl.NumberFormat("en-US");
@@ -227,6 +227,7 @@ function updateClock() {
 function disconnect() {
   if (!connection) return;
   clearTimeout(polling);
+  closeDirectRoom();
   connection = null;
   moving = false;
   const url = new URL(location.href);
@@ -324,6 +325,7 @@ function showRoom(join = false, code = "") {
   if (!roomDialog.open) roomDialog.showModal();
 }
 
+byId("room-note").hidden = !directRooms;
 byId("online-btn").addEventListener("click", () => showRoom());
 byId("room-close").addEventListener("click", () => roomDialog.close());
 byId("create-mode").addEventListener("click", () => roomMode(false));
