@@ -2,6 +2,7 @@ export const RANKS = "23456789TJQKA";
 export const SUITS = "shdc";
 export const CARDS = [...SUITS].flatMap(suit => [...RANKS].map(rank => rank + suit));
 const cardSet = new Set(CARDS);
+const cardIds = new Map(CARDS.map((card, id) => [card, id]));
 export const HAND_NAMES = [
   "High card", "One pair", "Two pair", "Three of a kind", "Straight",
   "Flush", "Full house", "Four of a kind", "Straight flush",
@@ -88,7 +89,7 @@ export function bestHand(cards) {
 export class Table {
   constructor() {
     this.seats = NAMES.map(name => ({ name, stack: 1000, cards: [], folded: false,
-      round: 0, committed: 0, actedAt: null, last: "" }));
+      round: 0, committed: 0, actedAt: null, last: "", pressure: 0 }));
     this.hand = 0;
     this.dealer = -1;
     this.actor = -1;
@@ -130,7 +131,7 @@ export class Table {
     this.price = this.blind;
     this.raiseSize = this.blind;
     for (const seat of this.seats) {
-      Object.assign(seat, { cards: [], folded: seat.stack === 0, round: 0, committed: 0, actedAt: null, last: "" });
+      Object.assign(seat, { cards: [], folded: seat.stack === 0, round: 0, committed: 0, actedAt: null, last: "", pressure: 0 });
     }
     const seated = seat => !seat.folded;
     this.dealer = this.nextSeat(this.dealer, seated);
@@ -184,12 +185,18 @@ export class Table {
       seat.last = "Check";
       this.note(`${seat.name} checks`);
     } else if (type === "call" && rule.toCall > 0) {
+      const cost = rule.call / (this.pot + rule.call);
+      if (this.price > this.blind || this.board.length) {
+        seat.pressure = Math.max(seat.pressure ?? 0, Math.min(0.55, cost * 1.45));
+      }
       this.putChips(seat, rule.call);
       seat.last = seat.stack ? "Call" : "All in";
       this.note(`${seat.name} calls ${rule.call}${seat.stack ? "" : " · all in"}`);
     } else if (type === "raise" && rule.canRaise && Number.isInteger(total) && total >= rule.min && total <= rule.max) {
       const open = this.price === 0;
       const increase = total - this.price;
+      const size = increase / Math.max(this.blind, this.pot + rule.call);
+      seat.pressure = Math.min(0.9, (seat.pressure ?? 0) * 0.55 + 0.29 + size * 0.36);
       if (increase >= this.raiseSize) this.raiseSize = increase;
       this.price = total;
       this.putChips(seat, total - seat.round);
@@ -225,6 +232,7 @@ export class Table {
       for (const seat of this.seats) {
         seat.round = 0;
         seat.actedAt = null;
+        seat.pressure = (seat.pressure ?? 0) * 0.6;
         if (!seat.folded && seat.stack > 0) seat.last = "";
       }
       this.note(`— ${this.street} —`);
@@ -276,26 +284,191 @@ export class Table {
   }
 }
 
+// Rank masks use bits 0 through 12 for ranks two through ace.
+function straightHigh(mask) {
+  for (let low = 8; low >= 0; low--) {
+    if (((mask >> low) & 31) === 31) return low + 6;
+  }
+  return (mask & 0x100f) === 0x100f ? 5 : 0;
+}
+
+function topRanks(mask, count, shift = 16) {
+  let result = 0;
+  for (let i = 0; i < count; i++) {
+    const bit = 31 - Math.clz32(mask);
+    result |= (bit + 2) << shift;
+    mask ^= 1 << bit;
+    shift -= 4;
+  }
+  return result;
+}
+
+// Each comparison is a category followed by up to five four-bit tiebreakers.
+// Reuse the scratch arrays for the hundreds of short-lived simulated hands.
+function makeHandRanker() {
+  const counts = new Uint8Array(13);
+  const suits = new Uint16Array(4);
+  const suitCounts = new Uint8Array(4);
+  function add(card) {
+    const rank = card % 13;
+    const suit = (card / 13) | 0;
+    counts[rank]++;
+    suits[suit] |= 1 << rank;
+    suitCounts[suit]++;
+  }
+  return (board, first, second) => {
+    counts.fill(0);
+    suits.fill(0);
+    suitCounts.fill(0);
+    for (const card of board) add(card);
+    if (first !== undefined) add(first);
+    if (second !== undefined) add(second);
+    const mask = suits[0] | suits[1] | suits[2] | suits[3];
+    for (let suit = 0; suit < suits.length; suit++) {
+      if (suitCounts[suit] < 5) continue;
+      const high = straightHigh(suits[suit]);
+      return high ? (8 << 20) | (high << 16) : (5 << 20) | topRanks(suits[suit], 5);
+    }
+    let three = -1;
+    let pair = -1;
+    let secondPair = -1;
+    for (let rank = 12; rank >= 0; rank--) {
+      const count = counts[rank];
+      if (count === 4) return (7 << 20) | ((rank + 2) << 16) | topRanks(mask ^ (1 << rank), 1, 12);
+      if (count === 3 && three < 0) three = rank;
+      else if (count >= 2 && pair < 0) pair = rank;
+      else if (count >= 2 && secondPair < 0) secondPair = rank;
+    }
+    if (three >= 0 && pair >= 0) return (6 << 20) | ((three + 2) << 16) | ((pair + 2) << 12);
+    const high = straightHigh(mask);
+    if (high) return (4 << 20) | (high << 16);
+    if (three >= 0) return (3 << 20) | ((three + 2) << 16) | topRanks(mask ^ (1 << three), 2, 12);
+    if (secondPair >= 0) {
+      const kicker = topRanks(mask ^ (1 << pair) ^ (1 << secondPair), 1, 8);
+      return (2 << 20) | ((pair + 2) << 16) | ((secondPair + 2) << 12) | kicker;
+    }
+    if (pair >= 0) return (1 << 20) | ((pair + 2) << 16) | topRanks(mask ^ (1 << pair), 3, 12);
+    return topRanks(mask, 5);
+  };
+}
+
+function startingStrength(first, second) {
+  const a = first % 13 + 2;
+  const b = second % 13 + 2;
+  if (a === b) return 24 + a * 2;
+  return Math.max(a, b) + Math.min(a, b) * 0.75 +
+    (((first / 13) | 0) === ((second / 13) | 0) ? 2.5 : 0) +
+    (Math.abs(a - b) <= 2 ? 1.5 : 0);
+}
+
+const rankForEquity = makeHandRanker();
+
+export function estimateEquity(cards, board, opponentPressure, random = Math.random) {
+  const [first, second] = cards.map(card => cardIds.get(card));
+  const known = board.map(card => cardIds.get(card));
+  const excluded = new Set([first, second, ...known]);
+  const pool = CARDS.map((_, id) => id).filter(id => !excluded.has(id));
+  const runout = [...known];
+  const trials = board.length === 0 ? 72 : 96;
+  let cursor = 0;
+  let share = 0;
+  function draw() {
+    const pick = cursor + Math.floor(random() * (pool.length - cursor));
+    const card = pool[pick];
+    pool[pick] = pool[cursor];
+    pool[cursor++] = card;
+    return card;
+  }
+  function rankRange(a, b) {
+    return known.length ? rankForEquity(known, a, b) : startingStrength(a, b);
+  }
+  for (let trial = 0; trial < trials; trial++) {
+    cursor = 0;
+    for (const pressure of opponentPressure) {
+      const slot = cursor;
+      const a = draw();
+      const b = draw();
+      if (pressure > 0 && random() < pressure) {
+        const c = draw();
+        const d = draw();
+        // Only the selected pair leaves the pool. Compare both using the current board.
+        if (rankRange(c, d) > rankRange(a, b)) {
+          pool[slot] = c;
+          pool[slot + 1] = d;
+          pool[slot + 2] = a;
+          pool[slot + 3] = b;
+        }
+        cursor -= 2;
+      }
+    }
+    for (let i = known.length; i < 5; i++) runout[i] = draw();
+    const hero = rankForEquity(runout, first, second);
+    let tied = 1;
+    for (let slot = 0; slot < opponentPressure.length * 2; slot += 2) {
+      const opponent = rankForEquity(runout, pool[slot], pool[slot + 1]);
+      if (opponent > hero) { tied = 0; break; }
+      if (opponent === hero) tied++;
+    }
+    if (tied) share += 1 / tied;
+  }
+  return share / trials;
+}
+
+const BOT_STYLES = [
+  { caution: 0, aggression: 0.67, bluff: 0.11 },
+  { caution: 0.027, aggression: 0.60, bluff: 0.08 },
+  { caution: -0.012, aggression: 0.82, bluff: 0.23 },
+  { caution: 0.009, aggression: 0.71, bluff: 0.14 },
+  { caution: 0.024, aggression: 0.74, bluff: 0.09 },
+  { caution: -0.018, aggression: 0.61, bluff: 0.17 },
+];
+
 export function botMove(table, random = Math.random) {
-  const seat = table.seats[table.actor];
+  const { actor, board, blind, price, seats } = table;
+  const seat = seats[actor];
   const rule = table.legal();
-  const face = seat.cards.map(card => RANKS.indexOf(card[0]) + 2).sort((a, b) => b - a);
-  const hand = bestHand([...seat.cards, ...table.board]);
-  const category = hand?.score[0];
-  const boardRank = table.board.length === 5 ? bestHand(table.board).score : null;
-  let strength = hand
-    ? (category === 0 ? 0.17 + face[0] / 90 : [0, 0.47, 0.66, 0.76, 0.86, 0.9, 0.96, 0.99, 1][category])
-    : (face[0] === face[1] ? 0.56 + face[0] / 48 : 0.09 + (face[0] + face[1]) / 52 +
-      (seat.cards[0][1] === seat.cards[1][1] ? 0.07 : 0) + (face[0] - face[1] < 3 ? 0.04 : 0));
-  if (boardRank && compareHands(hand.score, boardRank) === 0) strength = 0.28;
-  strength += (random() - 0.5) * 0.28 + (table.actor - 3) * 0.012;
-  const odds = rule.call / (table.pot + rule.call);
-  if (rule.canRaise && ((strength > 0.64 && random() < 0.66) ||
-      (table.price === 0 && strength > 0.37 && random() < 0.13))) {
-    const target = table.price + Math.round(Math.max(table.blind, table.pot * (0.33 + random() * 0.27)) / 5) * 5;
-    return { type: "raise", total: Math.min(rule.max, Math.max(rule.min, target)) };
+  if (board.length === 5 && rankForEquity(board.map(card => cardIds.get(card))) === ((8 << 20) | (14 << 16))) {
+    return { type: rule.toCall ? "call" : "check" };
+  }
+  const style = BOT_STYLES[actor];
+  const preflop = board.length === 0;
+  const anchor = preflop ? table.big : table.dealer;
+  const order = index => (index - anchor - 1 + seats.length) % seats.length;
+  const position = order(actor);
+  let behind = 0;
+  let effectiveMax = 0;
+  let eligiblePot = 0;
+  const opponents = [];
+  for (let index = 0; index < seats.length; index++) {
+    const other = seats[index];
+    eligiblePot += Math.min(other.committed, seat.committed + rule.call);
+    if (index === actor || other.folded) continue;
+    opponents.push(other.pressure ?? 0);
+    if (other.stack > 0) {
+      if (order(index) > position) behind++;
+      effectiveMax = Math.max(effectiveMax, other.round + other.stack);
+    }
+  }
+  const equity = estimateEquity(seat.cards, board, opponents, random);
+  const fairShare = 1 / (opponents.length + 1);
+  const unopened = preflop ? price <= blind : price === 0;
+  const valueThreshold = Math.max(preflop ? 0.34 : 0.42, fairShare + (unopened ? 0.10 : 0.17));
+  const valueBet = equity >= valueThreshold &&
+    (equity > valueThreshold + 0.14 || random() < style.aggression);
+  const bluff = unopened && behind === 0 && opponents.length <= 2 && seat.stack > blind * 8 &&
+    equity >= fairShare * 0.46 && equity < valueThreshold && random() < style.bluff * (board.length === 5 ? 0.5 : 1);
+  if (rule.canRaise && effectiveMax > price && (valueBet || bluff)) {
+    const fraction = preflop ? 0.52 : valueBet ? (equity > 0.72 ? 0.74 : 0.55) : 0.42;
+    const increase = Math.max(blind, Math.round((table.pot + rule.call) * (fraction + random() * 0.10) / 5) * 5);
+    const target = Math.max(rule.min, Math.min(effectiveMax, price + increase));
+    if (!bluff || target - seat.round < seat.stack / 2) return { type: "raise", total: Math.min(rule.max, target) };
   }
   if (!rule.toCall) return { type: "check" };
-  const pressure = rule.call / seat.stack;
-  return { type: strength > 0.24 + odds * 0.52 + pressure * 0.25 ? "call" : "fold" };
+  const odds = rule.call / (eligiblePot + rule.call);
+  const callFraction = rule.call / seat.stack;
+  const floor = preflop ? 0.105 + fairShare * 0.49 : 0;
+  const futureRisk = callFraction < 1 && board.length < 5 && effectiveMax > price
+    ? 0.035 + Math.min(behind, 3) * 0.015 : 0;
+  const callThreshold = Math.max(floor, odds + futureRisk) + style.caution;
+  return { type: equity >= callThreshold ? "call" : "fold" };
 }

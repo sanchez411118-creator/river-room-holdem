@@ -1,10 +1,71 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter, once } from "node:events";
-import { Table, CARDS, bestHand, botMove, compareHands, loadDeck, shuffledDeck } from "./poker.mjs";
+import { Table, CARDS, bestHand, botMove, compareHands, estimateEquity, loadDeck, shuffledDeck } from "./poker.mjs";
 import { createRoomServer } from "./server.mjs";
 
 const hand = codes => bestHand(codes.split(" "));
+
+function seededRandom(seed) {
+  return () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 2 ** 32;
+  };
+}
+
+test("the simulated river evaluator agrees with actual showdown rankings", () => {
+  const deals = [
+    ["2s 3d", "As Ks Qs Js Ts"],
+    ["4h 5d", "As 2d 3s Jh Kc"],
+    ["Qs 3s", "Js 9s 6s Ad Td"],
+    ["Js Jd", "Jc 9s 9h Qd Qs"],
+    ["2s 2d", "2c 2h Ad Ac 9s"],
+    ["Ks Kd", "As 3d 8h 8s 9d"],
+  ];
+  for (const [hole, shared] of deals) {
+    const cards = hole.split(" ");
+    const board = shared.split(" ");
+    const pool = CARDS.filter(card => !cards.includes(card) && !board.includes(card));
+    const random = seededRandom(41);
+    const hero = bestHand([...cards, ...board]).score;
+    let shares = 0;
+    // Draw the same opponent pairs and compare them with the showdown evaluator.
+    for (let i = 0; i < 96; i++) {
+      for (let slot = 0; slot < 2; slot++) {
+        const index = slot + Math.floor(random() * (pool.length - slot));
+        [pool[index], pool[slot]] = [pool[slot], pool[index]];
+      }
+      const result = compareHands(hero, bestHand([...pool.slice(0, 2), ...board]).score);
+      shares += result > 0 ? 1 : result === 0 ? 0.5 : 0;
+    }
+    assert.equal(estimateEquity(cards, board, [0], seededRandom(41)), shares / 96, shared);
+  }
+});
+
+function botScenario(cards, board, price, pot, allIn = false) {
+  const table = new Table();
+  Object.assign(table, { actor: 1, dealer: 1, board: board.split(" "), price });
+  for (const seat of table.seats.slice(2)) seat.folded = true;
+  Object.assign(table.seats[0], { stack: allIn ? 0 : 1000, committed: pot + price,
+    round: price, pressure: price ? 0.65 : 0 });
+  Object.assign(table.seats[1], { cards: cards.split(" "), committed: pot });
+  Object.defineProperty(table.seats[0], "cards", { get: () => assert.fail("The bot read hidden cards.") });
+  Object.defineProperty(table, "deck", { get: () => assert.fail("The bot read the remaining deck.") });
+  return table;
+}
+
+test("bots value bet the nuts, call affordable draws, and fold weak hands to costly bets", () => {
+  const strong = botScenario("As Ah", "Ad Ac 2d 2h 9s", 0, 100);
+  const value = botMove(strong, seededRandom(2));
+  assert.equal(value.type, "raise");
+  assert.ok(value.total >= strong.legal().min && value.total <= strong.legal().max);
+  const draw = botScenario("Ks 7s", "As Js 6d 2h", 20, 90, true);
+  assert.deepEqual(botMove(draw, seededRandom(5)), { type: "call" });
+  const weak = botScenario("7c 2h", "As Kd Qh 9c 4s", 500, 50);
+  assert.deepEqual(botMove(weak, seededRandom(9)), { type: "fold" });
+  const tied = botScenario("7c 2h", "As Ks Qs Js Ts", 500, 50);
+  assert.deepEqual(botMove(tied, seededRandom(12)), { type: "call" });
+});
 
 test("best five cards, ace-low straights, kickers and ties", () => {
   assert.equal(hand("As Ks Qs Js Ts 2d 3c").name, "Royal flush");
