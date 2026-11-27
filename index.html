@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Play no-limit Texas Hold’em against five computer opponents in your browser.">
+  <meta name="theme-color" content="#101610">
+  <title>River Room — Texas Hold’em</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60'%3E%3Crect width='60' height='60' rx='13' fill='%23141c15'/%3E%3Ctext x='30' y='43' text-anchor='middle' font-size='42' fill='%23e1b873'%3E%E2%99%A0%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./room.css">
+  <script type="module" src="./room.mjs"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="./" aria-label="River Room home">
+        <span class="brand-icon" aria-hidden="true">♠</span>
+        <span>River <em>Room</em></span>
+      </a>
+      <div class="header-actions">
+        <button class="quiet" id="rules-btn" type="button">How to play</button>
+        <button class="quiet" id="reset-btn" type="button">Solo table</button>
+        <button class="outline online-button" id="online-btn" type="button">Play with friends</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main">
+    <section class="heading" aria-labelledby="page-title">
+      <div>
+        <p class="eyebrow">NO-LIMIT POKER</p>
+        <h1 id="page-title">Texas Hold’em</h1>
+      </div>
+      <div class="blinds">
+        <span>BLINDS</span><strong>10 / 20</strong>
+      </div>
+    </section>
+
+    <div class="room-bar" id="room-bar" hidden>
+      <div><strong>Room <span id="room-code"></span></strong><span id="room-players"></span></div>
+      <div><span id="room-timer"></span><button class="outline" type="button" id="copy-room">Copy invite</button></div>
+    </div>
+
+    <div class="game-layout">
+      <section class="game" aria-label="Poker game">
+        <div class="table-shell">
+          <div class="table" aria-label="Poker table">
+            <div class="felt" aria-hidden="true"></div>
+            <div class="table-emblem" aria-hidden="true">♠</div>
+            <div class="board-area">
+              <div class="street" id="street">PREFLOP</div>
+              <div class="board" id="board" aria-label="Community cards"></div>
+              <div class="pot"><span class="chip" aria-hidden="true"></span><span>POT</span><strong id="pot">0</strong></div>
+            </div>
+            <div id="seats"></div>
+          </div>
+        </div>
+        <div class="actionbar">
+          <div class="action-head">
+            <div id="turn" role="status"><span class="turn-dot" aria-hidden="true"></span><span id="status">Preparing the table</span></div>
+            <span id="hand-rank"></span>
+          </div>
+          <div class="moves" id="moves" hidden>
+            <button type="button" class="fold" id="fold">Fold</button>
+            <button type="button" class="call" id="call">Check</button>
+            <button type="button" class="primary" id="raise">Raise</button>
+          </div>
+          <div class="sizing" id="sizing" hidden>
+            <button type="button" class="outline" id="min">Min</button>
+            <label class="range-label"><span class="sr-only">Total bet or raise</span><input id="amount" type="range" min="20" max="1000" value="20"></label>
+            <button type="button" class="outline" id="max">Max</button>
+          </div>
+          <button type="button" class="primary next" id="next" hidden>Deal next hand</button>
+        </div>
+      </section>
+
+      <aside class="sidebar" aria-label="Table information">
+        <section class="panel session">
+          <div class="panel-title"><h2>Your session</h2><span class="play-money">PLAY MONEY</span></div>
+          <dl class="stats">
+            <div><dt>Chip stack</dt><dd id="stack">1,000</dd></div>
+            <div><dt>Net chips</dt><dd id="net">0</dd></div>
+          </dl>
+          <div class="session-foot"><span id="hand-number">Hand 01</span><span id="deck-source">Shuffling deck</span></div>
+        </section>
+
+        <section class="panel history">
+          <div class="panel-title"><h2>Hand history</h2><span id="history-number">01</span></div>
+          <ol id="history" aria-label="Actions in the current hand"></ol>
+        </section>
+        <div class="seat-key" aria-label="Seat abbreviations">
+          <span><b>D</b> Dealer</span><span><b>SB</b> Small blind</span><span><b>BB</b> Big blind</span>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <dialog id="rules">
+    <form method="dialog" class="dialog-content">
+      <div class="dialog-heading"><h2>How to play</h2><button class="outline" value="close" aria-label="Close rules">×</button></div>
+      <p>Build your best five-card hand from your two private cards and the five community cards. Win the pot at showdown or by being the last player in the hand.</p>
+      <ul class="rules-list">
+        <li><strong>Fold</strong> gives up your hand.</li>
+        <li><strong>Check</strong> passes the action when you have nothing to call.</li>
+        <li><strong>Call</strong> matches the current bet up to your available chips.</li>
+        <li><strong>Bet or raise</strong> sets a new total for this betting round. Use the slider to choose the amount.</li>
+      </ul>
+      <p><strong>Hand rankings, strongest first</strong></p>
+      <ol class="rank-list">
+        <li>Straight flush</li><li>Four of a kind</li><li>Full house</li><li>Flush</li><li>Straight</li>
+        <li>Three of a kind</li><li>Two pair</li><li>One pair</li><li>High card</li>
+      </ol>
+      <p class="dialog-note">Each seat starts with 1,000 play-money chips. The table runs until you bust or take every chip.</p>
+    </form>
+  </dialog>
+  <dialog id="reset-dialog">
+    <form method="dialog" class="dialog-content">
+      <h2>Start a new table?</h2>
+      <p>Each seat will start over with 1,000 chips.</p>
+      <div class="dialog-actions"><button class="outline" value="cancel" autofocus>Keep playing</button><button class="primary" value="reset">New table</button></div>
+    </form>
+  </dialog>
+  <dialog id="room-dialog">
+    <form class="dialog-content" id="room-form">
+      <div class="dialog-heading"><h2>Play with friends</h2><button class="outline" type="button" id="room-close" aria-label="Close room setup">×</button></div>
+      <div class="room-tabs" role="group" aria-label="Room setup">
+        <button class="outline" type="button" id="create-mode" aria-pressed="true">Create room</button>
+        <button class="outline" type="button" id="join-mode" aria-pressed="false">Join room</button>
+      </div>
+      <label class="field">Display name<input id="room-name" required maxlength="18" autocomplete="nickname" placeholder="Your name"></label>
+      <label class="field" id="code-field" hidden>Invite code<input id="room-input" minlength="8" maxlength="8" autocomplete="off" spellcheck="false" placeholder="8-character code"></label>
+      <p id="room-error" role="status"></p>
+      <button class="primary next" id="room-submit" type="submit">Create room</button>
+    </form>
+  </dialog>
+</body>
+</html>

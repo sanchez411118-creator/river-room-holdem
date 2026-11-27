@@ -1,0 +1,301 @@
+export const RANKS = "23456789TJQKA";
+export const SUITS = "shdc";
+export const CARDS = [...SUITS].flatMap(suit => [...RANKS].map(rank => rank + suit));
+const cardSet = new Set(CARDS);
+export const HAND_NAMES = [
+  "High card", "One pair", "Two pair", "Three of a kind", "Straight",
+  "Flush", "Full house", "Four of a kind", "Straight flush",
+];
+export const NAMES = ["You", "Maya", "Atlas", "Jules", "Ivy", "Nico"];
+const STREETS = ["Preflop", "Flop", "Turn", "River"];
+const nextIndex = (index, size) => (index + 1) % size;
+
+export function shuffledDeck() {
+  const deck = [...CARDS];
+  const entropy = new Uint32Array(1);
+  for (let index = deck.length - 1; index > 0; index--) {
+    const size = index + 1;
+    const limit = 2 ** 32 - 2 ** 32 % size;
+    do { crypto.getRandomValues(entropy); } while (entropy[0] >= limit);
+    const swap = entropy[0] % size;
+    [deck[index], deck[swap]] = [deck[swap], deck[index]];
+  }
+  return deck;
+}
+
+export async function loadDeck(fetcher = fetch) {
+  try {
+    const response = await fetcher("https://deckofcardsapi.com/api/deck/new/draw/?count=52", {
+      signal: AbortSignal.timeout(2400),
+    });
+    if (!response.ok) throw new Error("Deck request failed");
+    const result = await response.json();
+    const cards = result.cards.map(({ code }) => code[0].replace("0", "T") + code[1].toLowerCase());
+    if (!result.success || !validDeck(cards)) throw new Error("Invalid deck");
+    return { cards, source: "api" };
+  } catch {
+    return { cards: shuffledDeck(), source: "local" };
+  }
+}
+
+function validDeck(cards) {
+  return cards.length === 52 && new Set(cards).size === 52 && cards.every(card => cardSet.has(card));
+}
+
+export function compareHands(left, right) {
+  for (let i = 0; i < left.length; i++) {
+    if (left[i] !== right[i]) return left[i] - right[i];
+  }
+  return 0;
+}
+
+function scoreFive(cards) {
+  const ranks = cards.map(card => RANKS.indexOf(card[0]) + 2).sort((a, b) => b - a);
+  const counts = new Map();
+  for (const rank of ranks) counts.set(rank, (counts.get(rank) || 0) + 1);
+  const groups = [...counts].sort(([a, aCount], [b, bCount]) => bCount - aCount || b - a);
+  const flush = cards.every(card => card[1] === cards[0][1]);
+  const straight = counts.size !== 5 ? 0
+    : ranks[0] - ranks[4] === 4 ? ranks[0]
+    : ranks.join() === "14,5,4,3,2" ? 5 : 0;
+  if (flush && straight) return [8, straight];
+  if (groups[0][1] === 4) return [7, groups[0][0], groups[1][0]];
+  if (groups[0][1] === 3 && groups[1][1] === 2) return [6, groups[0][0], groups[1][0]];
+  if (flush) return [5, ...ranks];
+  if (straight) return [4, straight];
+  if (groups[0][1] === 3) return [3, ...groups.map(([rank]) => rank)];
+  if (groups[0][1] === 2 && groups[1][1] === 2) return [2, ...groups.map(([rank]) => rank)];
+  if (groups[0][1] === 2) return [1, ...groups.map(([rank]) => rank)];
+  return [0, ...ranks];
+}
+
+export function bestHand(cards) {
+  let best = null;
+  for (let a = 0; a < cards.length - 4; a++)
+    for (let b = a + 1; b < cards.length - 3; b++)
+      for (let c = b + 1; c < cards.length - 2; c++)
+        for (let d = c + 1; d < cards.length - 1; d++)
+          for (let e = d + 1; e < cards.length; e++) {
+            const five = [cards[a], cards[b], cards[c], cards[d], cards[e]];
+            const score = scoreFive(five);
+            if (!best || compareHands(score, best.score) > 0) best = { score, cards: five };
+          }
+  if (!best) return null;
+  return { ...best, name: best.score[0] === 8 && best.score[1] === 14
+    ? "Royal flush" : HAND_NAMES[best.score[0]] };
+}
+
+export class Table {
+  constructor() {
+    this.seats = NAMES.map(name => ({ name, stack: 1000, cards: [], folded: false,
+      round: 0, committed: 0, actedAt: null, last: "" }));
+    this.hand = 0;
+    this.dealer = -1;
+    this.actor = -1;
+    this.street = "Ready";
+    this.board = [];
+    this.deck = [];
+    this.blind = 20;
+    this.price = 0;
+    this.raiseSize = this.blind;
+    this.history = [];
+    this.result = null;
+    this.source = null;
+  }
+
+  get pot() { return this.seats.reduce((sum, player) => sum + player.committed, 0); }
+  get ended() { return this.hand > 0 && this.actor < 0; }
+  get matchOver() { return this.ended && ((this.solo !== false && this.seats[0].stack === 0) || this.seats.filter(p => p.stack > 0).length === 1); }
+
+  note(text) { this.history.push(text); }
+
+  nextSeat(after, condition) {
+    for (let step = 1; step <= this.seats.length; step++) {
+      const index = (after + step) % this.seats.length;
+      if (condition(this.seats[index])) return index;
+    }
+    return -1;
+  }
+
+  start({ cards, source }) {
+    if (this.actor >= 0 || this.matchOver) throw new Error("The table isn't ready for a new hand.");
+    if (!validDeck(cards)) throw new Error("The table needs a complete deck.");
+    this.deck = [...cards];
+    this.source = source;
+    this.hand++;
+    this.board = [];
+    this.result = null;
+    this.history = [];
+    this.street = STREETS[0];
+    this.price = this.blind;
+    this.raiseSize = this.blind;
+    for (const seat of this.seats) {
+      Object.assign(seat, { cards: [], folded: seat.stack === 0, round: 0, committed: 0, actedAt: null, last: "" });
+    }
+    const seated = seat => !seat.folded;
+    this.dealer = this.nextSeat(this.dealer, seated);
+    const headsUp = this.seats.filter(seated).length === 2;
+    const small = headsUp ? this.dealer : this.nextSeat(this.dealer, seated);
+    const big = this.nextSeat(small, seated);
+    this.small = small;
+    this.big = big;
+    for (let round = 0; round < 2; round++) {
+      for (let step = 1; step <= this.seats.length; step++) {
+        const seat = this.seats[(this.dealer + step) % this.seats.length];
+        if (seated(seat)) seat.cards.push(this.deck.shift());
+      }
+    }
+    this.putChips(this.seats[small], Math.min(this.blind / 2, this.seats[small].stack));
+    this.putChips(this.seats[big], Math.min(this.blind, this.seats[big].stack));
+    this.seats[small].last = this.seats[small].stack ? "Small blind" : "All in";
+    this.seats[big].last = this.seats[big].stack ? "Big blind" : "All in";
+    this.note(`${this.seats[small].name} posts ${this.seats[small].round} · ${this.seats[big].name} posts ${this.seats[big].round}`);
+    this.advance(big);
+  }
+
+  putChips(seat, amount) {
+    seat.stack -= amount;
+    seat.round += amount;
+    seat.committed += amount;
+  }
+
+  legal() {
+    if (this.actor < 0) return null;
+    const seat = this.seats[this.actor];
+    const toCall = Math.max(0, this.price - seat.round);
+    const max = seat.stack + seat.round;
+    const min = Math.min(max, this.price + this.raiseSize);
+    const reopened = seat.actedAt === null || this.price - seat.actedAt >= this.raiseSize;
+    const opponentCanCall = this.seats.some((other, index) => index !== this.actor && !other.folded && other.stack > 0);
+    return { toCall, call: Math.min(toCall, seat.stack), min, max,
+      canRaise: max > this.price && reopened && opponentCanCall };
+  }
+
+  act(type, total) {
+    const rule = this.legal();
+    if (!rule) throw new Error("There is no action pending.");
+    const index = this.actor;
+    const seat = this.seats[index];
+    if (type === "fold") {
+      seat.folded = true;
+      seat.last = "Fold";
+      this.note(`${seat.name} folds`);
+    } else if (type === "check" && rule.toCall === 0) {
+      seat.last = "Check";
+      this.note(`${seat.name} checks`);
+    } else if (type === "call" && rule.toCall > 0) {
+      this.putChips(seat, rule.call);
+      seat.last = seat.stack ? "Call" : "All in";
+      this.note(`${seat.name} calls ${rule.call}${seat.stack ? "" : " · all in"}`);
+    } else if (type === "raise" && rule.canRaise && Number.isInteger(total) && total >= rule.min && total <= rule.max) {
+      const open = this.price === 0;
+      const increase = total - this.price;
+      if (increase >= this.raiseSize) this.raiseSize = increase;
+      this.price = total;
+      this.putChips(seat, total - seat.round);
+      seat.last = seat.stack ? (open ? "Bet" : "Raise") : "All in";
+      this.note(`${seat.name} ${open ? "bets" : "raises to"} ${total}${seat.stack ? "" : " · all in"}`);
+    } else {
+      throw new Error("That move isn't available.");
+    }
+    seat.actedAt = this.price;
+    this.advance(index);
+  }
+
+  advance(after) {
+    while (true) {
+      const live = this.seats.filter(seat => !seat.folded);
+      if (live.length === 1) return this.settle(false);
+      const able = live.filter(seat => seat.stack > 0);
+      if (able.length > 1) {
+        this.actor = this.nextSeat(after, seat => !seat.folded && seat.stack > 0 &&
+          (seat.actedAt === null || seat.round < this.price));
+      } else {
+        this.price = Math.max(...live.map(seat => seat.round));
+        this.actor = this.nextSeat(after, seat => !seat.folded && seat.stack > 0 && seat.round < this.price);
+      }
+      if (this.actor >= 0) return;
+      const street = STREETS.indexOf(this.street);
+      if (street === 3) return this.settle(true);
+      this.deck.shift();
+      this.board.push(...this.deck.splice(0, street === 0 ? 3 : 1));
+      this.street = STREETS[street + 1];
+      this.price = 0;
+      this.raiseSize = this.blind;
+      for (const seat of this.seats) {
+        seat.round = 0;
+        seat.actedAt = null;
+        if (!seat.folded && seat.stack > 0) seat.last = "";
+      }
+      this.note(`— ${this.street} —`);
+      after = this.dealer;
+    }
+  }
+
+  settle(showdown) {
+    this.actor = -1;
+    this.street = showdown ? "Showdown" : "Hand complete";
+    const ranks = this.seats.map(seat => showdown && !seat.folded ? bestHand([...seat.cards, ...this.board]) : null);
+    const heights = [...new Set(this.seats.map(seat => seat.committed).filter(Boolean))].sort((a, b) => a - b);
+    const payouts = this.seats.map(() => 0);
+    const refunds = this.seats.map(() => 0);
+    const pot = this.pot;
+    let previous = 0;
+    for (const height of heights) {
+      const contributors = this.seats.map((_, index) => index).filter(index => this.seats[index].committed >= height);
+      const slice = height - previous;
+      previous = height;
+      if (contributors.length === 1) {
+        refunds[contributors[0]] += slice;
+        continue;
+      }
+      const eligible = contributors.filter(index => !this.seats[index].folded);
+      if (!eligible.length) {
+        for (const index of contributors) refunds[index] += slice;
+        continue;
+      }
+      eligible.sort((a, b) => {
+        const rank = showdown ? compareHands(ranks[b].score, ranks[a].score) : 0;
+        const order = index => (index - this.dealer - 1 + this.seats.length) % this.seats.length;
+        return rank || order(a) - order(b);
+      });
+      const winners = showdown
+        ? eligible.filter(index => compareHands(ranks[index].score, ranks[eligible[0]].score) === 0)
+        : eligible;
+      const amount = slice * contributors.length;
+      winners.forEach((index, position) => {
+        payouts[index] += Math.floor(amount / winners.length) + Number(position < amount % winners.length);
+      });
+    }
+    this.seats.forEach((seat, index) => {
+      seat.stack += payouts[index] + refunds[index];
+      seat.round = 0;
+      if (payouts[index]) this.note(`${seat.name} wins ${payouts[index]}${showdown ? ` · ${ranks[index].name}` : ""}`);
+    });
+    this.result = { showdown, ranks, payouts, refunds, pot };
+  }
+}
+
+export function botMove(table, random = Math.random) {
+  const seat = table.seats[table.actor];
+  const rule = table.legal();
+  const face = seat.cards.map(card => RANKS.indexOf(card[0]) + 2).sort((a, b) => b - a);
+  const hand = bestHand([...seat.cards, ...table.board]);
+  const category = hand?.score[0];
+  const boardRank = table.board.length === 5 ? bestHand(table.board).score : null;
+  let strength = hand
+    ? (category === 0 ? 0.17 + face[0] / 90 : [0, 0.47, 0.66, 0.76, 0.86, 0.9, 0.96, 0.99, 1][category])
+    : (face[0] === face[1] ? 0.56 + face[0] / 48 : 0.09 + (face[0] + face[1]) / 52 +
+      (seat.cards[0][1] === seat.cards[1][1] ? 0.07 : 0) + (face[0] - face[1] < 3 ? 0.04 : 0));
+  if (boardRank && compareHands(hand.score, boardRank) === 0) strength = 0.28;
+  strength += (random() - 0.5) * 0.28 + (table.actor - 3) * 0.012;
+  const odds = rule.call / (table.pot + rule.call);
+  if (rule.canRaise && ((strength > 0.64 && random() < 0.66) ||
+      (table.price === 0 && strength > 0.37 && random() < 0.13))) {
+    const target = table.price + Math.round(Math.max(table.blind, table.pot * (0.33 + random() * 0.27)) / 5) * 5;
+    return { type: "raise", total: Math.min(rule.max, Math.max(rule.min, target)) };
+  }
+  if (!rule.toCall) return { type: "check" };
+  const pressure = rule.call / seat.stack;
+  return { type: strength > 0.24 + odds * 0.52 + pressure * 0.25 ? "call" : "fold" };
+}

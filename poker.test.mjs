@@ -1,0 +1,181 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { Table, CARDS, bestHand, botMove, compareHands, loadDeck, shuffledDeck } from "./poker.mjs";
+import { createRoomServer } from "./server.mjs";
+
+const hand = codes => bestHand(codes.split(" "));
+
+test("best five cards, ace-low straights, kickers and ties", () => {
+  assert.equal(hand("As Ks Qs Js Ts 2d 3c").name, "Royal flush");
+  assert.deepEqual(hand("As 2d 3c 4s 5d Jh Kh").score, [4, 5]);
+  assert.deepEqual(hand("As Ah Ad Ks Kh Kd 2c").score, [6, 14, 13]);
+  assert.ok(compareHands(hand("As Ah Kd 9c 7d 3h 5s").score, hand("Ad Ac Qd 9c 7d 3h 5s").score) > 0);
+  assert.equal(compareHands(hand("As Ks Qs Js Ts 2d 3c").score, hand("Ah Kh Qh Jh Th 4d 5c").score), 0);
+});
+
+test("deck loader accepts the documented API format and falls back on invalid responses", async () => {
+  const api = await loadDeck(async () => new Response(JSON.stringify({
+    success: true, cards: CARDS.map(card => ({ code: card.toUpperCase().replace("T", "0") })),
+  })));
+  assert.equal(api.source, "api");
+  assert.deepEqual(api.cards, CARDS);
+  const local = await loadDeck(async () => new Response("{}"));
+  assert.equal(local.source, "local");
+  assert.equal(new Set(local.cards).size, 52);
+});
+
+test("side pot excludes the shortest stack and returns uncontested chips", () => {
+  const table = new Table();
+  table.dealer = 5;
+  table.board = "2c 3d 7h 9s Jc".split(" ");
+  for (const seat of table.seats) seat.folded = true;
+  const fixture = [
+    ["As Ah", 100], ["Ks Kh", 300], ["Qs Qh", 500],
+  ];
+  fixture.forEach(([cards, committed], index) => Object.assign(table.seats[index], {
+    folded: false, cards: cards.split(" "), committed, stack: 1000 - committed,
+  }));
+  table.settle(true);
+  assert.deepEqual(table.result.payouts, [300, 400, 0, 0, 0, 0]);
+  assert.deepEqual(table.result.refunds, [0, 0, 200, 0, 0, 0]);
+  assert.equal(table.seats.reduce((total, seat) => total + seat.stack, 0), 6000);
+});
+
+test("split pots award the odd chip clockwise from the dealer", () => {
+  const table = new Table();
+  table.dealer = 0;
+  table.board = "As Ks Qs Js Ts".split(" ");
+  for (const seat of table.seats) seat.folded = true;
+  ["2s 3s", "4s 5s", "6s 7s"].forEach((cards, index) => Object.assign(table.seats[index], {
+    folded: index === 2, cards: cards.split(" "), committed: 5, stack: 995,
+  }));
+  table.settle(true);
+  assert.deepEqual(table.result.payouts, [7, 8, 0, 0, 0, 0]);
+});
+
+test("a short all-in requires matching but does not reopen action", () => {
+  const table = new Table();
+  table.seats[5].stack = 55;
+  table.start({ cards: shuffledDeck(), source: "local" });
+  assert.equal(table.actor, 3);
+  table.act("raise", 40);
+  table.act("call");
+  table.act("raise", 55);
+  assert.equal(table.legal().min, 75);
+  for (let step = 0; step < 3; step++) table.act("call");
+  assert.equal(table.actor, 3);
+  assert.equal(table.legal().toCall, 15);
+  assert.equal(table.legal().canRaise, false);
+});
+
+test("heads-up dealer posts the small blind and acts first before the flop", () => {
+  const table = new Table();
+  table.seats.slice(2).forEach(seat => { seat.stack = 0; });
+  table.start({ cards: shuffledDeck(), source: "local" });
+  assert.equal(table.small, table.dealer);
+  assert.equal(table.actor, table.small);
+  table.act("call");
+  table.act("check");
+  assert.equal(table.street, "Flop");
+  assert.equal(table.actor, table.big);
+});
+
+test("hundreds of simulated hands terminate with every chip and unique cards", () => {
+  let totalHands = 0;
+  for (let match = 0; match < 70; match++) {
+    const table = new Table();
+    for (let round = 0; round < 25 && !table.matchOver; round++) {
+      table.start({ cards: shuffledDeck(), source: "local" });
+      let moves = 0;
+      while (!table.ended) {
+        assert.ok(++moves < 180);
+        const { type, total } = botMove(table);
+        table.act(type, total);
+        const chips = table.seats.reduce((sum, seat) => sum + seat.stack, 0);
+        assert.equal(chips + (table.ended ? 0 : table.pot), 6000);
+      }
+      const dealt = [...table.seats.flatMap(seat => seat.cards), ...table.board, ...table.deck];
+      assert.equal(dealt.length, new Set(dealt).size);
+      totalHands++;
+    }
+  }
+  assert.ok(totalHands > 200);
+});
+
+test("game API protects hidden cards and rejects concurrent duplicate actions", async t => {
+  const server = createRoomServer().listen(0, "127.0.0.1");
+  t.after(() => new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve())));
+  await once(server, "listening");
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const create = await fetch(`${origin}/api/tables`, { method: "POST" });
+  assert.equal(create.status, 201);
+  const table = await create.json();
+  assert.equal(table.actor, 0);
+  assert.equal(table.players[0].cards.length, 2);
+  assert.ok(table.players.slice(1).every(seat => seat.cards.length === 0));
+  const url = `${origin}/api/tables/${table.id}`;
+  const act = () => fetch(`${url}/action`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ revision: table.revision, type: "fold" }),
+  });
+  const [a, b] = await Promise.all([act(), act()]);
+  assert.deepEqual([a.status, b.status].sort(), [200, 409]);
+  await Promise.all([a.json(), b.json()]);
+  const state = await (await fetch(url)).json();
+  assert.equal(state.revision, 2);
+  assert.equal(state.actor, -1);
+  const next = await fetch(`${url}/next`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ revision: state.revision }),
+  });
+  assert.equal(next.status, 200);
+  assert.equal((await next.json()).hand, 2);
+});
+
+test("two friends join one table and see only their own hole cards", async t => {
+  const server = createRoomServer().listen(0, "127.0.0.1");
+  t.after(() => new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve())));
+  await once(server, "listening");
+  const origin = `http://127.0.0.1:${server.address().port}/api/rooms`;
+  const request = async (path, { data, token } = {}) => {
+    const response = await fetch(origin + path, {
+      method: data ? "POST" : "GET",
+      headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), "Content-Type": "application/json" },
+      body: data && JSON.stringify(data),
+    });
+    return { status: response.status, body: await response.json() };
+  };
+  const created = await request("", { data: { name: "Host" } });
+  assert.equal(created.status, 201);
+  const { token: host, code } = created.body;
+  const path = `/${code}`;
+  assert.equal((await request(path)).status, 401);
+  const joined = await request(path + "/join", { data: { name: "Guest" } });
+  assert.equal(joined.status, 201);
+  const { token: guest, revision } = joined.body;
+  assert.equal(joined.body.seats.filter(seat => seat.human).length, 2);
+  assert.equal((await request(path + "/start", { token: guest, data: { revision } })).status, 422);
+  let current = await request(path + "/start", { token: host, data: { revision } });
+  assert.equal(current.status, 200);
+
+  // If the bots fold to the guest's big blind, try the next deal with a different deck.
+  for (let hand = 0; current.body.ended && hand < 12; hand++) {
+    current = await request(path + "/next", { token: host, data: { revision: current.body.revision } });
+  }
+  const shared = await request(path, { token: guest });
+  assert.equal(current.body.revision, shared.body.revision);
+  assert.deepEqual(current.body.seats[1].cards, ["back", "back"]);
+  assert.deepEqual(shared.body.seats[0].cards, ["back", "back"]);
+  assert.equal(current.body.seats[0].cards.length, 2);
+  assert.equal(shared.body.seats[1].cards.length, 2);
+  assert.ok(!current.body.seats[0].cards.some(card => shared.body.seats[1].cards.includes(card)));
+  assert.equal((await request(path + "/join", { data: { name: "Late guest" } })).status, 409);
+  const inTurn = current.body.actor === 0 ? host : guest;
+  const outOfTurn = inTurn === host ? guest : host;
+  const data = { revision: current.body.revision, type: "fold" };
+  assert.equal((await request(path + "/action", { token: outOfTurn, data })).status, 422);
+  const action = await request(path + "/action", { token: inTurn, data });
+  assert.equal(action.status, 200);
+  assert.equal((await request(path, { token: outOfTurn })).body.revision, data.revision + 1);
+});

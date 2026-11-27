@@ -1,0 +1,44 @@
+function database(binding) {
+  return {
+    async insert(room) {
+      await binding.prepare("DELETE FROM rooms WHERE code IN (SELECT code FROM rooms WHERE expires <= ? LIMIT 100)")
+        .bind(Date.now()).run();
+      const result = await binding.prepare("INSERT OR IGNORE INTO rooms (code, revision, expires, snapshot) VALUES (?, ?, ?, ?)")
+        .bind(room.code, room.revision, room.expires, JSON.stringify(room)).run();
+      return result.meta.changes === 1;
+    },
+    async get(code) {
+      const row = await binding.prepare("SELECT snapshot FROM rooms WHERE code = ?").bind(code).first();
+      return row && JSON.parse(row.snapshot);
+    },
+    async put(room, revision) {
+      const result = await binding.prepare("UPDATE rooms SET revision = ?, expires = ?, snapshot = ? WHERE code = ? AND revision = ?")
+        .bind(room.revision, room.expires, JSON.stringify(room), room.code, revision).run();
+      return result.meta.changes === 1;
+    },
+  };
+}
+
+export default {
+  async fetch(request, env) {
+    const { pathname } = new URL(request.url);
+    if (pathname === "/api/health" && request.method === "GET") {
+      return Response.json({ ok: true });
+    }
+    if (pathname === "/api/rooms" || pathname.startsWith("/api/rooms/")) {
+      try {
+        return await handleRooms(request, database(env.DB));
+      } catch (error) {
+        console.error(error.message);
+        return fail("The room server is unavailable. Try again in a moment.", 503);
+      }
+    }
+    const asset = assets[pathname === "/" ? "/index.html" : pathname];
+    if (!Object.hasOwn(assets, pathname === "/" ? "/index.html" : pathname) || !["HEAD", "GET"].includes(request.method)) {
+      return new Response("Not found", { status: 404 });
+    }
+    return new Response(request.method === "HEAD" ? null : asset[1], {
+      headers: { "Content-Type": asset[0], "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff" },
+    });
+  },
+};
