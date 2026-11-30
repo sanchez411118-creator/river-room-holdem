@@ -124,10 +124,10 @@ html[data-skin="ember"] .deal-trail::after {
   animation: award-sheen 640ms ease-out both;
 }
 .award-portrait {
-  position: absolute; inset: 0 47% 0 0;
-  background: var(--skin-portrait, url("./art/sakura.webp")) center 31% / cover no-repeat;
-  -webkit-mask-image: linear-gradient(105deg, #000 0 57%, transparent 98%);
-  mask-image: linear-gradient(105deg, #000 0 57%, transparent 98%);
+  position: absolute; inset: 0 auto 0 2%; width: 39%;
+  background: var(--skin-portrait, url("./art/sakura.webp?v=portraits")) center 12% / cover no-repeat;
+  -webkit-mask-image: linear-gradient(100deg, transparent, #000 9% 74%, transparent 100%);
+  mask-image: linear-gradient(100deg, transparent, #000 9% 74%, transparent 100%);
   animation: award-portrait 1240ms cubic-bezier(.16,.74,.26,1) both;
 }
 .award-copy { z-index: 1; margin-left: 42%; width: 49%; min-width: 0; text-shadow: 0 2px 3px #190d2080; }
@@ -140,7 +140,7 @@ html[data-skin="ember"] .deal-trail::after {
 .award-amount { font: 700 clamp(.72rem, 1.23vw, .92rem)/1.2 var(--sans); font-variant-numeric: tabular-nums; }
 .award-crest {
   position: absolute; top: 9%; bottom: 7%; right: 0; width: 26%; opacity: .15;
-  background: var(--skin-emblem, url("./art/sakura.svg")) center / contain no-repeat;
+  background: var(--skin-emblem, url("./art/sakura.svg?v=portraits")) center / contain no-repeat;
 }
 .award-bells {
   position: absolute; z-index: 1; right: 9%; top: -1px; width: 26px; height: 43%;
