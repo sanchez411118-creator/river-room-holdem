@@ -1,20 +1,12 @@
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { assetTypes } from "./assets.mjs";
 
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
 const out = path => new URL(`dist/${path}`, import.meta.url);
-const types = {
-  "index.html": "text/html; charset=utf-8",
-  "room.css": "text/css; charset=utf-8",
-  "motion.css": "text/css; charset=utf-8",
-  "room.mjs": "text/javascript; charset=utf-8",
-  "motion.mjs": "text/javascript; charset=utf-8",
-  "online.mjs": "text/javascript; charset=utf-8",
-  "direct.mjs": "text/javascript; charset=utf-8",
-  "rooms.mjs": "text/javascript; charset=utf-8",
-  "poker.mjs": "text/javascript; charset=utf-8",
-};
-const assets = Object.fromEntries(await Promise.all(Object.entries(types).map(async ([name, type]) =>
-  [`/${name}`, [type, await read(name)]])));
+const assets = Object.fromEntries(await Promise.all(Object.entries(assetTypes).map(async ([name, type]) => {
+  const bytes = await readFile(new URL(name, import.meta.url));
+  return [`/${name}`, [type, bytes.toString(type === "image/webp" ? "base64" : "utf8")]];
+})));
 const [poker, rooms, worker] = await Promise.all(["poker.mjs", "rooms.mjs", "worker.mjs"].map(read));
 // The Worker upload is a single ES module. The browser serves the unchanged asset modules.
 const roomsSource = rooms.replace(/^import [^\n]+ from "\.\/poker\.mjs";\r?\n/, "");

@@ -6,7 +6,9 @@ River Room is a six-seat, no-limit Texas Hold’em game. Play with friends or co
 
 [Play on GitHub Pages](https://sanchez411118-creator.github.io/river-room-holdem/). Choose **Play with friends**, create a room, and share the invite. The host starts the game. Friends can also take open seats between hands. Computer opponents occupy open seats, and each human turn has a 45-second timer.
 
-The [Android release](https://github.com/sanchez411118-creator/river-room-holdem/releases/tag/v1.1.0) includes the signed APK for Android 8.0 and later. Solo games work offline. Connect to the internet to host or join a friend’s table.
+Open **Skins** to choose a table host, card back and matching deal and win effects. You can switch during a hand. The game remembers your choice on this device. [Artwork credits](art/CREDITS.txt)
+
+The [Android release](https://github.com/sanchez411118-creator/river-room-holdem/releases/latest) includes the signed APK for Android 8.0 and later. Solo games work offline. Connect to the internet to host or join a friend’s table.
 
 Solo browser play requests a shuffled deck from the [Deck of Cards API](https://deckofcardsapi.com/). If the deck is unavailable or invalid, it uses a local shuffle with Web Crypto. Rooms reveal each player's private cards to that player until showdown. On GitHub Pages, [PeerJS](https://peerjs.com/server/cloud) connects players directly and the host's browser runs the room. Keep the host tab open. Some networks may prevent WebRTC connections. The [server-hosted edition](https://river-room-holdem.cubicbride.chatgpt.site/) uses the HTTP room API.
 

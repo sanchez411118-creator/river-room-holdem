@@ -1,6 +1,9 @@
 import { Table, bestHand, botMove, loadDeck } from "./poker.mjs";
 import { closeDirectRoom, directRooms, roomRequest, validRoomCode } from "./online.mjs";
 import { createTableMotion } from "./motion.mjs";
+import { initializeSkins } from "./skins.mjs";
+
+initializeSkins();
 
 const byId = id => document.getElementById(id);
 const numbers = new Intl.NumberFormat("en-US");

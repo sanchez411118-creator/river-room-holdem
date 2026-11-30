@@ -37,7 +37,11 @@ export default {
     if (!Object.hasOwn(assets, pathname === "/" ? "/index.html" : pathname) || !["HEAD", "GET"].includes(request.method)) {
       return new Response("Not found", { status: 404 });
     }
-    return new Response(request.method === "HEAD" ? null : asset[1], {
+    let body = null;
+    if (request.method !== "HEAD") {
+      body = asset[0] === "image/webp" ? Uint8Array.from(atob(asset[1]), char => char.charCodeAt(0)) : asset[1];
+    }
+    return new Response(body, {
       headers: { "Content-Type": asset[0], "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff" },
     });
   },

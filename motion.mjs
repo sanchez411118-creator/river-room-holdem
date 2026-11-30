@@ -77,6 +77,52 @@ export function createTableMotion(surface, refresh) {
     });
   }
 
+  function dealTrail(origin, target, bounds, start, duration) {
+    const dx = target.x - origin.x;
+    const dy = target.y - origin.y;
+    const trail = node("deal-trail");
+    trail.style.left = `${origin.x - bounds.left}px`;
+    trail.style.top = `${origin.y - bounds.top}px`;
+    trail.style.width = `${Math.hypot(dx, dy)}px`;
+    trail.style.transform = `rotate(${Math.atan2(dy, dx)}rad)`;
+    trail.style.setProperty("--flight", `${duration}ms`);
+    trail.style.setProperty("--wait", `${Math.max(0, start - now())}ms`);
+    trail.append(node("trail-fleck"));
+    layer.append(trail);
+    later(start + duration + 90, () => trail.remove());
+  }
+
+  function awardCeremony(table) {
+    const winners = table.result.payouts.flatMap((amount, index) => amount > 0 ? [index] : []);
+    if (!winners.length) return;
+    const scene = node("pot-ceremony");
+    const banner = node("award-banner");
+    const copy = node("award-copy");
+    const host = node("award-host");
+    const title = node("award-title");
+    const count = node("award-amount");
+    host.textContent = "Table host";
+    const winner = winners[0];
+    const isHero = find(seatSelector(winner))?.classList.contains("hero");
+    title.textContent = winners.length > 1 ? "Pot shared" : isHero ? "You win" : `${table.seats[winner].name} wins`;
+    count.textContent = `${table.result.payouts.reduce((sum, chips) => sum + chips, 0).toLocaleString("en-US")} chips`;
+    copy.append(host, title, count);
+    banner.append(node("award-portrait"), copy, node("award-crest"), node("award-bells"));
+    for (let index = 0; index < 11; index++) {
+      const particle = node("award-particle");
+      particle.style.left = `${4 + index * 9}%`;
+      particle.style.setProperty("--origin", `${(index * 7) % 23}%`);
+      particle.style.setProperty("--wait", `${index % 4 * 49}ms`);
+      particle.style.setProperty("--drift", `${index % 2 ? 24 : -18}px`);
+      particle.style.setProperty("--spin", `${index % 2 ? 120 : -100}deg`);
+      scene.append(particle);
+    }
+    scene.append(banner);
+    layer.append(scene);
+    // The next hand is available on the normal payout clock; starting one clears the artwork.
+    later(now() + 1280, () => scene.remove());
+  }
+
   function flight(piece, from, to, start, duration, kind, spread = 0, visibleAt = start) {
     const origin = center(from);
     const target = center(to);
@@ -87,6 +133,7 @@ export function createTableMotion(surface, refresh) {
     const dx = origin.x - target.x + spread;
     const dy = origin.y - target.y;
     const direction = dx < 0 ? -1 : 1;
+    if (kind === "hole" || kind === "board-card") dealTrail(origin, target, bounds, start, duration);
     piece.style.left = `${target.x - bounds.left - width / 2 + spread / 2}px`;
     piece.style.top = `${target.y - bounds.top - height / 2}px`;
     piece.style.width = `${width}px`;
@@ -136,10 +183,13 @@ export function createTableMotion(surface, refresh) {
     if (kind !== "fold") cover(toSelector, start + duration);
   }
 
-  function cue(street, message, at, finish, award = false) {
-    const next = { street, message, award };
-    if (at <= now()) phase = next;
-    else later(at, () => { phase = next; refresh(false); });
+  function cue(street, message, at, finish, onAward) {
+    const begin = () => {
+      phase = { street, message, award: Boolean(onAward) };
+      if (onAward) onAward();
+    };
+    if (at <= now()) begin();
+    else later(at, () => { begin(); refresh(false); });
     busyUntil = Math.max(finish, busyUntil);
     later(finish, () => {
       if (busyUntil > finish) return;
@@ -226,7 +276,7 @@ export function createTableMotion(surface, refresh) {
         }
       });
       tail = payoutStart + 564;
-      cue(table.street, "Awarding the pot…", payoutStart, tail, true);
+      cue(table.street, "Awarding the pot…", payoutStart, tail, () => awardCeremony(table));
     }
     // Status and network updates may rebuild cards before a flight lands.
     for (const selector of masks.keys()) find(selector)?.classList.add("motion-covered");

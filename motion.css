@@ -4,10 +4,29 @@
   z-index: 8;
   overflow: visible;
   pointer-events: none;
+  --fx-host: "神乐";
+  --fx-dark: #381b31;
+  --fx-ink: #73354e;
+  --fx-bright: #ffabc6;
+  --fx-paper: #ffe5e3;
+}
+html[data-skin="moon"] .motion-layer {
+  --fx-host: "月羽";
+  --fx-dark: #13213c;
+  --fx-ink: #304a76;
+  --fx-bright: #9ddaff;
+  --fx-paper: #eaf4ff;
+}
+html[data-skin="ember"] .motion-layer {
+  --fx-host: "灯灯";
+  --fx-dark: #331621;
+  --fx-ink: #812e35;
+  --fx-bright: #ffad51;
+  --fx-paper: #ffedb8;
 }
 
 .motion-covered { visibility: hidden; }
-.motion-token { position: absolute; transform-origin: center; }
+.motion-token { position: absolute; z-index: 1; transform-origin: center; }
 .motion-token .motion-flip {
   width: 100%;
   height: 100%;
@@ -28,12 +47,173 @@
 .motion-token.hole .suit { font-size: min(1.3em, 21px); }
 .motion-chip {
   position: absolute;
+  z-index: 3;
   width: 13px;
   height: 13px;
   box-shadow: 0 2px 0 #704218, 0 4px 3px #10160d70;
 }
 .seat.folded .private-cards { opacity: .35; }
 
+.deal-trail {
+  position: absolute; height: 2px; transform-origin: 0 50%;
+}
+.deal-trail::before {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(90deg, transparent, var(--fx-bright) 60%, var(--fx-paper) 96%, transparent);
+  animation: card-ribbon var(--flight) cubic-bezier(.2,.6,.25,1) var(--wait) both;
+}
+.deal-trail::after, .trail-fleck, .award-particle {
+  display: block; position: absolute; width: 8px; height: 5px;
+  border-radius: 90% 12% 88% 20%;
+  background: linear-gradient(130deg, var(--fx-paper) 25%, var(--fx-bright) 72%, #c25b87);
+}
+.deal-trail::after, .trail-fleck {
+  top: -3px; left: 29%; animation: trail-particle var(--flight) ease-out var(--wait) both;
+}
+.deal-trail::after { content: ""; left: 61%; width: 6px; height: 4px; animation-delay: calc(var(--wait) + 50ms); }
+html[data-skin="moon"] .deal-trail::before {
+  height: 3px; border: 1px solid #bce8ff; border-left: 0; border-right: 0;
+  background: transparent;
+}
+html[data-skin="moon"] :is(.trail-fleck, .award-particle),
+html[data-skin="moon"] .deal-trail::after {
+  width: 13px; height: 5px; border-radius: 100% 0 90% 0;
+  background: linear-gradient(174deg, #426fa1 40%, #f6fbff 48%, #badcf7 60%, #698cc0 85%);
+}
+html[data-skin="ember"] .deal-trail::before {
+  height: 3px; transform: skewY(-1deg);
+  background: linear-gradient(90deg, transparent, #e86e38 43%, #ffc553 68%, #fff4b7 96%, transparent);
+}
+html[data-skin="ember"] :is(.trail-fleck, .award-particle),
+html[data-skin="ember"] .deal-trail::after {
+  width: 9px; height: 9px; border-radius: 0; background: linear-gradient(135deg, #fff6cf, #ff9e49 75%, #e9483b);
+  clip-path: polygon(50% 0, 62% 34%, 100% 50%, 63% 60%, 50% 100%, 39% 63%, 0 50%, 37% 36%);
+}
+@keyframes card-ribbon {
+  0% { clip-path: inset(0 100% 0 0); opacity: 0; }
+  18% { opacity: .85; }
+  64% { clip-path: inset(0 15% 0 22%); opacity: .8; }
+  100% { clip-path: inset(0 0 0 100%); opacity: 0; }
+}
+@keyframes trail-particle {
+  0%, 16% { transform: translate(-4px, 0) scale(.3); opacity: 0; }
+  38% { opacity: 1; }
+  100% { transform: translate(8px, -10px) rotate(65deg) scale(.65); opacity: 0; }
+}
+
+.pot-ceremony {
+  position: absolute; z-index: 2; inset: 0; overflow: hidden;
+}
+.award-banner {
+  position: absolute; isolation: isolate; left: 50%; top: 2%; width: min(76%, 486px); height: clamp(83px, 8vw, 113px);
+  display: flex; align-items: center;
+  color: var(--fx-paper); clip-path: polygon(4% 0, 100% 0, 96% 100%, 0 100%);
+  background:
+    repeating-linear-gradient(-34deg, transparent 0 7px, #ffeed506 7px 8px),
+    linear-gradient(102deg, var(--fx-ink) 0%, var(--fx-dark) 51%, var(--fx-ink) 100%);
+  border-block: 1px solid var(--fx-bright);
+  animation: award-arrival 1240ms both;
+}
+.award-banner::before {
+  content: ""; position: absolute; inset: 4px 0; z-index: 1; pointer-events: none;
+  border-block: 1px solid #fff1d860; transform: skewX(-14deg);
+}
+.award-banner::after {
+  content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  background: linear-gradient(112deg, transparent 36%, #fff4d82b 47%, #fff4d855 49%, transparent 56%);
+  animation: award-sheen 640ms ease-out both;
+}
+.award-portrait {
+  position: absolute; inset: 0 47% 0 0;
+  background: var(--skin-portrait, url("./art/sakura.webp")) center 31% / cover no-repeat;
+  -webkit-mask-image: linear-gradient(105deg, #000 0 57%, transparent 98%);
+  mask-image: linear-gradient(105deg, #000 0 57%, transparent 98%);
+  animation: award-portrait 1240ms cubic-bezier(.16,.74,.26,1) both;
+}
+.award-copy { z-index: 1; margin-left: 42%; width: 49%; min-width: 0; text-shadow: 0 2px 3px #190d2080; }
+.award-host { color: var(--fx-bright); font: 700 clamp(.6rem, .86vw, .71rem)/1.25 var(--sans); letter-spacing: .06em; }
+.award-host::before { content: var(--fx-host) " · "; }
+.award-title {
+  margin: 2px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: #fff7e8; font: italic 600 clamp(1.2rem, 2.9vw, 2rem)/1.08 var(--serif); letter-spacing: -.025em;
+}
+.award-amount { font: 700 clamp(.72rem, 1.23vw, .92rem)/1.2 var(--sans); font-variant-numeric: tabular-nums; }
+.award-crest {
+  position: absolute; top: 9%; bottom: 7%; right: 0; width: 26%; opacity: .15;
+  background: var(--skin-emblem, url("./art/sakura.svg")) center / contain no-repeat;
+}
+.award-bells {
+  position: absolute; z-index: 1; right: 9%; top: -1px; width: 26px; height: 43%;
+  border-top: 0; transform-origin: 50% 0;
+  background: linear-gradient(80deg, transparent 45%, #e47c8c 46% 50%, #ffcfc0 52% 54%, transparent 55%) 63% 0 / 10px 73% no-repeat,
+    linear-gradient(102deg, transparent 49%, #ffa5b6 51% 57%, transparent 59%) 19% 0 / 8px 94% no-repeat;
+  animation: award-bell-swing 1100ms ease-out both;
+}
+.award-bells::before, .award-bells::after {
+  content: ""; position: absolute; left: 0; bottom: 0; width: 13px; height: 13px; border-radius: 50%;
+  border: 1px solid #d3914f;
+  background: radial-gradient(circle at 32% 28%, #fff8c8 0 11%, transparent 15%),
+    radial-gradient(ellipse at 52% 74%, #6d4140 0 13%, transparent 17%),
+    linear-gradient(20deg, transparent 29%, #a26544 31% 36%, transparent 38%),
+    linear-gradient(135deg, #fff2af, #fbd382 50%, #d68a58 90%);
+  box-shadow: 0 2px 4px #27101b80;
+}
+.award-bells::after { width: 10px; height: 10px; left: 14px; bottom: 18%; }
+html:is([data-skin="moon"], [data-skin="ember"]) .award-bells { display: none; }
+.award-particle:nth-child(3n+2) { box-shadow: 0 0 3px #fff2db80; }
+html:not([data-skin="moon"]):not([data-skin="ember"]) .award-particle:nth-child(3n+2) {
+  width: 10px; height: 10px; border-radius: 0;
+  background: linear-gradient(120deg, #fff7ec, #ffa1cb);
+  clip-path: polygon(50% 0, 62% 35%, 100% 50%, 62% 64%, 50% 100%, 38% 65%, 0 50%, 38% 36%);
+}
+.award-particle {
+  top: var(--origin); width: 13px; height: 8px;
+  animation: award-petals 970ms cubic-bezier(.23,.48,.62,1) var(--wait) both;
+}
+html[data-skin="moon"] .award-particle { width: 18px; height: 6px; animation-name: award-feathers; }
+html[data-skin="ember"] .award-particle { top: calc(20% + var(--origin)); width: 12px; height: 12px; animation-name: award-sparks; }
+@keyframes award-arrival {
+  0% { transform: translateX(-66%) skewX(-7deg); opacity: 0; }
+  15% { transform: translateX(-49%); opacity: 1; }
+  25%, 80% { transform: translateX(-50%); opacity: 1; }
+  100% { transform: translateX(-40%); opacity: 0; }
+}
+@keyframes award-portrait {
+  from { transform: translateX(-10%) scale(1.09); }
+  to { transform: translateX(2%) scale(1); }
+}
+@keyframes award-sheen {
+  from { transform: translateX(-76%); opacity: 0; }
+  38% { opacity: .9; }
+  to { transform: translateX(72%); opacity: 0; }
+}
+@keyframes award-bell-swing {
+  0% { transform: rotate(-28deg); }
+  24% { transform: rotate(16deg); }
+  48% { transform: rotate(-8deg); }
+  75% { transform: rotate(4deg); }
+  100% { transform: rotate(0); }
+}
+@keyframes award-petals {
+  0% { transform: translate(0, -8px) rotate(-20deg); opacity: 0; }
+  19%, 61% { opacity: .95; }
+  100% { transform: translate(var(--drift), 118px) rotate(var(--spin)); opacity: 0; }
+}
+@keyframes award-feathers {
+  0% { transform: translate(0,-5px) rotate(-32deg); opacity: 0; }
+  26%, 65% { opacity: .94; }
+  65% { transform: translate(var(--drift), 45px) rotate(20deg); }
+  100% { transform: translate(0, 80px) rotate(-14deg); opacity: 0; }
+}
+@keyframes award-sparks {
+  0% { transform: translate(0,20px) scale(.4); opacity: 0; }
+  20%, 60% { opacity: 1; }
+  100% { transform: translate(var(--drift), -90px) rotate(var(--spin)) scale(.7); opacity: 0; }
+}
+@media (max-width: 530px) {
+  .award-banner { top: 1%; width: 86%; height: 76px; }
+  .award-title { font-size: clamp(1.1rem, 5vw, 1.37rem); }
+}
 @media (prefers-reduced-motion: reduce) {
   .motion-layer { display: none; }
   .motion-covered { visibility: visible; }

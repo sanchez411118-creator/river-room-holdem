@@ -3,19 +3,10 @@ import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { Table, botMove, shuffledDeck } from "./poker.mjs";
 import { createMemoryRooms, handleRooms } from "./rooms.mjs";
+import { assetTypes } from "./assets.mjs";
 
-const assets = new Map([
-  ["/", ["index.html", "text/html; charset=utf-8"]],
-  ["/index.html", ["index.html", "text/html; charset=utf-8"]],
-  ["/room.css", ["room.css", "text/css; charset=utf-8"]],
-  ["/motion.css", ["motion.css", "text/css; charset=utf-8"]],
-  ["/room.mjs", ["room.mjs", "text/javascript; charset=utf-8"]],
-  ["/motion.mjs", ["motion.mjs", "text/javascript; charset=utf-8"]],
-  ["/poker.mjs", ["poker.mjs", "text/javascript; charset=utf-8"]],
-  ["/online.mjs", ["online.mjs", "text/javascript; charset=utf-8"]],
-  ["/direct.mjs", ["direct.mjs", "text/javascript; charset=utf-8"]],
-  ["/rooms.mjs", ["rooms.mjs", "text/javascript; charset=utf-8"]],
-]);
+const assets = new Map(Object.entries(assetTypes).map(([name, type]) => [`/${name}`, [name, type]]));
+assets.set("/", assets.get("/index.html"));
 const ttl = 60 * 60 * 1000;
 const port = Number(process.env.PORT || 8787);
 
