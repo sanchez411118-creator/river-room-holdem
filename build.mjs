@@ -7,13 +7,13 @@ const assets = Object.fromEntries(await Promise.all(Object.entries(assetTypes).m
   const bytes = await readFile(new URL(name, import.meta.url));
   return [`/${name}`, [type, bytes.toString(type === "image/webp" ? "base64" : "utf8")]];
 })));
-const [poker, rooms, worker] = await Promise.all(["poker.mjs", "rooms.mjs", "worker.mjs"].map(read));
+const [poker, setup, rooms, worker] = await Promise.all(["poker.mjs", "setup.mjs", "rooms.mjs", "worker.mjs"].map(read));
 // The Worker upload is a single ES module. The browser serves the unchanged asset modules.
-const roomsSource = rooms.replace(/^import [^\n]+ from "\.\/poker\.mjs";\r?\n/, "");
-if (roomsSource === rooms) throw new Error("Could not combine the game modules.");
+const roomsSource = rooms.replace(/^import [^\n]+ from "\.\/(?:poker|setup)\.mjs";\r?\n/gm, "");
+if (/^import /m.test(roomsSource)) throw new Error("Could not combine the game modules.");
 await Promise.all([mkdir(out("server/"), { recursive: true }), mkdir(out(".openai/"), { recursive: true })]);
 await Promise.all([
-  writeFile(out("server/index.js"), [poker, roomsSource, `const assets = ${JSON.stringify(assets)};`, worker].join("\n")),
+  writeFile(out("server/index.js"), [poker, setup, roomsSource, `const assets = ${JSON.stringify(assets)};`, worker].join("\n")),
   copyFile(new URL(".openai/hosting.json", import.meta.url), out(".openai/hosting.json")),
 ]);
 const entry = await import(out("server/index.js").href);

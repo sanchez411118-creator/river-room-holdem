@@ -225,6 +225,14 @@ dialog::backdrop { background: #06110ede; }
 .room-tabs [aria-pressed="true"] { color: var(--gold); border-color: #c3a46d; background: #323b2e; }
 .field { display: grid; gap: 6px; margin-bottom: 12px; font-weight: 650; }
 .field input { background: #10211f; border: 1px solid #62766c; border-radius: 7px; color: var(--ink); padding: 10px; min-width: 0; }
+.tournament-fields { display: grid; grid-template-columns: minmax(0, 2fr) minmax(72px, 1fr); gap: 14px; }
+.tournament-fields select { width: 100%; min-height: 42px; padding: 0 10px; font: inherit; background: #10211f; color: var(--ink); border: 1px solid #62766c; border-radius: 7px; }
+.dialog-content .structure-summary { margin: 0 0 16px; color: #cfdbc9; font-size: .91rem; }
+.fill-seats { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+.fill-seats input { width: 18px; height: 18px; accent-color: var(--gold); }
+.session-foot.tournament-status { flex-wrap: wrap; margin-top: 8px; }
+.clock-label { color: #ecd39a; font-size: .85rem; font-variant-numeric: tabular-nums; margin-top: 8px; }
+.clock-label:empty { display: none; }
 #room-input { text-transform: uppercase; }
 #room-error { color: #ffc2b4; margin: 0 0 9px; }
 #room-error:empty { display: none; }
@@ -325,4 +333,37 @@ dialog::backdrop { background: #06110ede; }
 }
 @media (max-width: 325px) {
   .brand { font-size: 1rem; }
+}
+
+.moves { grid-template-columns: 1fr 1fr 1.35fr auto; }
+.moves .shove { color: var(--skin-light, var(--gold)); border-color: var(--skin-edge, var(--line)); }
+.sizing { grid-template-columns: max-content minmax(48px, 1fr) minmax(65px, 13%); gap: 10px; }
+.bet-presets { display: flex; gap: 4px; }
+.bet-presets button { min-width: 37px; min-height: 32px; padding-inline: 6px; font-size: .85rem; }
+.bet-entry input { width: 100%; min-height: 32px; padding: 4px 7px; border: 1px solid var(--skin-edge, var(--line)); border-radius: 5px; background: var(--skin-base, var(--bg)); color: var(--ink); text-align: center; font: 650 .84rem var(--sans); font-variant-numeric: tabular-nums; }
+.bet-entry input:invalid { border-color: #ee9f91; }
+.pre-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.pre-actions > span { color: var(--muted); margin-right: 2px; font-size: .8rem; }
+.pre-actions button { min-height: 34px; font-size: .8rem; padding-inline: 11px; }
+.pre-actions button[aria-pressed="true"] { color: #16201b; border-color: transparent; background: var(--skin-accent, var(--green)); }
+.table[data-crowded] .deck { left: 67%; top: 68%; }
+.table[data-crowded] .seat:not(.hero) .nameplate { max-width: min(125px, 18vw); }
+@media (min-width: 531px) and (max-width: 670px) {
+  .table .seat:not(.hero) .nameplate { max-width: 94px; min-width: 70px; gap: 4px; padding-inline: 5px; }
+  .header-actions .full-label { display: none; }
+  .header-actions .short-label { display: inline; }
+}
+@media (max-width: 590px) {
+  .table[data-crowded] { height: clamp(392px, 99vw, 445px); }
+  .table[data-crowded] .seat:not(.hero) .nameplate { max-width: 60px; }
+  .table[data-crowded] .seat-note { max-width: 66px; }
+  .moves button { font-size: .81rem; padding-inline: 5px; }
+  .sizing { grid-template-columns: max-content minmax(30px, 1fr) 64px; gap: 6px; }
+  .bet-presets button { min-width: 32px; }
+}
+@media (max-width: 375px) {
+  .table[data-crowded] .seat:not(.hero) .nameplate { max-width: 50px; }
+  .moves { grid-template-columns: .8fr 1fr 1.32fr auto; gap: 4px; }
+  .pre-actions { gap: 4px; }
+  .pre-actions button { padding-inline: 7px; }
 }

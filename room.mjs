@@ -2,6 +2,7 @@ import { Table, bestHand, botMove, loadDeck } from "./poker.mjs";
 import { closeDirectRoom, directRooms, roomRequest, validRoomCode } from "./online.mjs";
 import { createTableMotion } from "./motion.mjs";
 import { initializeSkins } from "./skins.mjs";
+import { PACES, tableSetup } from "./setup.mjs";
 
 initializeSkins();
 
@@ -20,8 +21,15 @@ const next = byId("next");
 const reset = byId("reset-dialog");
 const roomDialog = byId("room-dialog");
 const roomError = byId("room-error");
-let table = new Table();
+let training = tableSetup();
+function trainingTable() {
+  const game = new Table(training);
+  game.pace = training;
+  return game;
+}
+let table = trainingTable();
 let timer;
+let trainingClock;
 let loading = false;
 let connection;
 let polling;
@@ -88,10 +96,33 @@ function renderSeat(seat, index) {
   return node;
 }
 
+// The hero stays on the near rail. Smaller tables use a symmetric subset of the ten places.
+const railSpots = [[50, 85], [23, 84], [10.5, 64], [10.5, 37], [24, 15],
+  [50, 11], [76, 15], [89.5, 37], [89.5, 64], [77, 84]];
+const layouts = { 2: [0, 5], 3: [0, 4, 6], 4: [0, 3, 5, 7], 5: [0, 2, 4, 6, 8],
+  7: [0, 2, 3, 4, 6, 7, 8], 8: [0, 1, 3, 4, 5, 6, 7, 9],
+  9: [0, 1, 2, 3, 4, 6, 7, 8, 9], 10: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] };
+
+function renderSeats(viewer) {
+  const count = table.seats.length;
+  seats.parentElement.toggleAttribute("data-crowded", count > 6);
+  const layout = layouts[count];
+  seats.replaceChildren(...table.seats.map((_, offset) => {
+    const index = (offset + viewer) % count;
+    const node = renderSeat(table.seats[index], index);
+    if (layout) {
+      const [x, y] = railSpots[layout[offset]];
+      node.style.setProperty("--x", `${x}%`);
+      node.style.setProperty("--y", `${y}%`);
+    }
+    return node;
+  }));
+}
+
 function resultText() {
   if ((!connection && table.matchOver) || table.finished) {
-    return table.seats[heroIndex()].stack ? "You won the table"
-      : connection ? `${table.seats.find(seat => seat.stack > 0)?.name || "The winner"} won the table` : "You’re out of chips";
+    const champion = table.champion >= 0 ? table.champion : table.seats.findIndex(seat => seat.stack > 0);
+    return champion === heroIndex() ? "You won the tournament" : `${table.seats[champion]?.name || "The winner"} won the tournament`;
   }
   const winners = table.seats.filter((_, index) => table.result.payouts[index]);
   if (winners.length > 1) return "Pot shared";
@@ -102,12 +133,40 @@ function resultText() {
   return `${isHero ? "You win" : `${winner.name} wins`} ${number(pot)}`;
 }
 
+function setupFields(prefix) {
+  const target = byId(prefix + "-settings");
+  target.append(byId("tournament-fields").content.cloneNode(true));
+  for (const field of target.querySelectorAll("[data-field]")) field.id = prefix + "-" + field.dataset.field;
+  const preset = byId(prefix + "-preset");
+  const seats = byId(prefix + "-seats");
+  for (const [value, pace] of Object.entries(PACES)) preset.add(new Option(pace.label, value));
+  for (let count = 2; count <= 10; count++) seats.add(new Option(String(count), String(count)));
+  seats.value = "10";
+  const read = () => tableSetup(preset.value, Number(seats.value));
+  const refresh = () => {
+    const p = read();
+    byId(prefix + "-summary").textContent = `${number(p.startingStack)} chips each · ${p.smallBlind}/${p.smallBlind * 2} blinds · double every ${p.handsPerLevel} hands · ${p.turnSeconds}s per turn`;
+  };
+  preset.addEventListener("change", refresh);
+  refresh();
+  return read;
+}
+const readTraining = setupFields("solo");
+const readRoom = setupFields("room");
+
 function legal() { return connection ? table.legal : table.legal(); }
 
 function visibleHistory(phase, awaitingAward) {
   if (!phase && !awaitingAward) return table.history.toReversed();
-  // The engine writes one final history entry per paid seat, including split pots.
-  let end = table.history.length - (awaitingAward ? table.result.payouts.filter(Boolean).length : 0);
+  let end = table.history.length;
+  if (awaitingAward) {
+    const firstWinner = table.result.payouts.findIndex(Boolean);
+    if (firstWinner >= 0) {
+      const start = table.seats[firstWinner].name + " wins " + table.result.payouts[firstWinner];
+      const entry = table.history.findLastIndex(line => line === start || line.startsWith(start + " · "));
+      if (entry >= 0) end = entry;
+    }
+  }
   const following = { Preflop: "Flop", Flop: "Turn", Turn: "River" }[phase?.street];
   if (following) {
     const divider = table.history.indexOf(`— ${following} —`);
@@ -116,13 +175,44 @@ function visibleHistory(phase, awaitingAward) {
   return table.history.slice(0, end).reverse();
 }
 
-function updateRaise() {
+const exactBet = byId("bet-total");
+let queuedAction = null;
+
+function updateRaise(fromEditor = false) {
   const rule = legal();
   if (table.actor !== heroIndex() || !rule?.canRaise) return;
-  const total = Number(amount.value);
-  raise.textContent = total === rule.max ? `All in · ${number(total)}`
+  if (!fromEditor) exactBet.value = amount.value;
+  const total = exactBet.valueAsNumber;
+  const valid = Number.isSafeInteger(total) && total >= rule.min && total <= rule.max;
+  raise.disabled = !valid;
+  raise.textContent = !valid ? (table.price ? "Raise to…" : "Bet…") : total === rule.max ? `All in · ${number(total)}`
     : `${table.price ? "Raise to" : "Bet"} ${number(total)}`;
+  if (!valid) return;
+  amount.value = total;
   amount.setAttribute("aria-valuetext", `${number(total)} chips`);
+}
+
+function renderPreActions(yours, presenting) {
+  const group = byId("pre-actions");
+  const hero = table.seats[heroIndex()];
+  const identity = connection || table;
+  if (queuedAction && (queuedAction.identity !== identity || queuedAction.hand !== table.hand ||
+      queuedAction.street !== table.street || table.actor < 0 || hero.folded || !hero.stack)) queuedAction = null;
+  group.hidden = yours || moving || loading || table.actor < 0 || table.actor === heroIndex() ||
+    hero.folded || !hero.cards.length || !hero.stack;
+  for (const button of group.querySelectorAll("[data-pre]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.pre === queuedAction?.choice));
+  }
+  if (!yours || presenting || !queuedAction) return;
+  const selected = queuedAction;
+  queuedAction = null;
+  if (document.querySelector("dialog[open]") || (legal().toCall && selected.choice === "check")) return;
+  queueMicrotask(() => {
+    if ((connection || table) !== selected.identity || table.hand !== selected.hand || table.street !== selected.street ||
+        table.actor !== heroIndex() || moving || loading || motion.remaining > 0 || document.querySelector("dialog[open]")) return;
+    if (!legal().toCall) play("check");
+    else if (selected.choice === "check-fold") play("fold");
+  });
 }
 
 function render(resetAmount = true) {
@@ -131,8 +221,7 @@ function render(resetAmount = true) {
   const hero = table.seats[index];
   const lobby = connection && !table.started;
   board.replaceChildren(...Array.from({ length: 5 }, (_, index) => card(table.board[index])));
-  seats.replaceChildren(...table.seats.map((_, offset) => (offset + index) % 6)
-    .map(seatIndex => renderSeat(table.seats[seatIndex], seatIndex)));
+  renderSeats(index);
   motion.sync(table);
   const presenting = motion.remaining > 0;
   const phase = motion.phase;
@@ -150,9 +239,18 @@ function render(resetAmount = true) {
     }
   }
   byId("pot").textContent = number(table.pot);
+  const level = table.blindLevel || 1;
+  const bb = table.blind || 20;
+  byId("table-blinds").textContent = `${number(bb / 2)} / ${number(bb)}`;
+  byId("table-level").textContent = `LEVEL ${level} · BLINDS`;
+  const remaining = table.playersRemaining ?? table.seats.filter(s => s.stack || !table.ended && s.cards.length).length;
+  byId("players-left").textContent = lobby ? `${table.pace?.label || "Private"} table` : `${remaining} of ${table.seats.length} in play`;
+  const interval = table.settings?.handsPerLevel;
+  const levelAt = level * interval + 1;
+  byId("next-level").textContent = interval && !table.matchOver && !table.finished ? `Next level · hand ${levelAt}` : "";
   const balance = awaitingAward ? motion.unpaidStack(table, index) : hero.stack;
   byId("stack").textContent = number(balance);
-  const net = balance + (table.ended && !awaitingAward ? 0 : hero.committed) - 1000;
+  const net = balance + (table.ended && !awaitingAward ? 0 : hero.committed) - (table.settings?.startingStack ?? 1000);
   const netNode = byId("net");
   netNode.textContent = net > 0 ? `+${number(net)}` : number(net);
   netNode.className = net > 0 ? "gain" : net < 0 ? "loss" : "";
@@ -163,7 +261,7 @@ function render(resetAmount = true) {
     : loading ? "Shuffling deck" : table.source === "api" ? "API deck" : "Local shuffle";
   history.replaceChildren(...visibleHistory(phase, awaitingAward).map(line => element("li", line.startsWith("—") ? "phase" : "", line)));
 
-  const message = lobby ? (table.canStart ? "Share the invite to fill seats" : "Waiting for the host to start")
+  const message = lobby ? (table.isHost ? table.canStart ? "Invite friends or start the tournament" : "Invite a second player to start" : "Waiting for the host to start")
     : moving ? "Sending move…" : loading ? "Dealing a hand…" : phase ? phase.message : yours ? "Your move"
     : actor >= 0 ? `${table.seats[actor].name} is thinking…` : table.result ? resultText() : "Ready to deal";
   if (status.textContent !== message) status.textContent = message;
@@ -173,41 +271,77 @@ function render(resetAmount = true) {
   byId("moves").hidden = !yours;
   byId("sizing").hidden = !rule?.canRaise || rule.min === rule.max;
   raise.disabled = !rule?.canRaise;
+  byId("all-in").disabled = !rule || (!rule.canRaise && rule.call !== hero.stack);
   raise.textContent = table.price ? "Raise" : "Bet";
   if (yours) {
     byId("call").textContent = rule.toCall ? `Call ${number(rule.call)}` : "Check";
     if (rule.canRaise) {
-      amount.min = rule.min;
-      amount.max = rule.max;
+      amount.min = exactBet.min = rule.min;
+      amount.max = exactBet.max = rule.max;
       if (resetAmount) amount.value = rule.min;
       updateRaise();
     }
   }
-  next.hidden = loading || moving || presenting || (connection ? !table.canStart && (!table.ended || table.finished) : !table.ended);
+  renderPreActions(yours, presenting);
+  next.hidden = loading || moving || presenting || (connection ? !table.canStart && (!table.ended || table.finished || table.pace && !table.isHost) : !table.ended);
   next.textContent = lobby ? "Start game" : table.matchOver ? "Play again" : "Deal next hand";
+  syncClockLabel();
   byId("room-bar").hidden = !connection;
   if (connection) {
     byId("room-code").textContent = connection.code;
     const players = table.seats.filter(seat => seat.human).length;
-    byId("room-players").textContent = `${players} / 6 players`;
+    byId("room-players").textContent = `${players} / ${table.seats.length} human seats`;
     updateClock();
   }
 }
 
 function continueGame() {
-  render();
   clearTimeout(timer);
+  trainingClock = null;
+  render();
   if (table.actor > 0) {
     timer = setTimeout(() => {
       const { type, total } = botMove(table);
       table.act(type, total);
       continueGame();
     }, 330 + motion.remaining);
+  } else if (table.actor === 0 || table.ended && !table.matchOver) {
+    const turn = table.actor === 0;
+    const now = performance.now();
+    trainingClock = { turn, remaining: 1000 * (turn ? training.turnSeconds : training.delaySeconds),
+      tick: now + motion.remaining };
+    syncClockLabel();
   }
 }
 
+function syncClockLabel() {
+  const ms = connection ? table.nextDealAt ? table.nextDealAt - Date.now() : null : trainingClock?.remaining;
+  const show = ms != null && (connection || !trainingClock.turn || table.actor === 0);
+  const text = show ? `${Math.max(0, Math.ceil(ms / 1000))}s` : "";
+  const label = byId("table-countdown");
+  label.textContent = text ? (table.ended ? `Next hand · ${text}` : `Your clock · ${text}`) : "";
+}
+
+setInterval(() => {
+  if (connection) { updateClock(); syncClockLabel(); return; }
+  const clock = trainingClock;
+  if (!clock) return;
+  const now = performance.now();
+  if (now <= clock.tick) return;
+  const elapsed = now - clock.tick;
+  clock.tick = now;
+  if (document.hidden || document.querySelector("dialog[open]")) return;
+  clock.remaining -= elapsed;
+  syncClockLabel();
+  if (clock.remaining > 0) return;
+  trainingClock = null;
+  if (clock.turn) play(legal()?.toCall ? "fold" : "check");
+  else void deal();
+}, 250);
+
 async function deal() {
   if (loading || table.actor >= 0) return;
+  trainingClock = null;
   const current = table;
   loading = true;
   render();
@@ -220,9 +354,10 @@ async function deal() {
 
 function newTable() {
   clearTimeout(timer);
+  trainingClock = null;
   disconnect();
   motion.reset();
-  table = new Table();
+  table = trainingTable();
   loading = false;
   void deal();
 }
@@ -237,10 +372,41 @@ function play(type, total) {
 
 byId("fold").addEventListener("click", () => play("fold"));
 byId("call").addEventListener("click", () => play(legal()?.toCall ? "call" : "check"));
-raise.addEventListener("click", () => play("raise", Number(amount.value)));
-amount.addEventListener("input", updateRaise);
+raise.addEventListener("click", () => play("raise", exactBet.valueAsNumber));
+byId("all-in").addEventListener("click", () => {
+  const rule = legal();
+  if (rule?.canRaise) play("raise", rule.max);
+  else if (rule?.call && rule.call === table.seats[heroIndex()].stack) play("call");
+});
+amount.addEventListener("input", () => updateRaise());
+exactBet.addEventListener("input", () => updateRaise(true));
 byId("min").addEventListener("click", () => { amount.value = amount.min; updateRaise(); });
-byId("max").addEventListener("click", () => { amount.value = amount.max; updateRaise(); });
+for (const button of byId("sizing").querySelectorAll("[data-pot]")) {
+  button.addEventListener("click", () => {
+    const rule = legal();
+    if (!rule?.canRaise || table.actor !== heroIndex()) return;
+    const chips = Math.round(table.pot * Number(button.dataset.pot));
+    amount.value = Math.max(rule.min, Math.min(rule.max, table.seats[heroIndex()].round + chips));
+    updateRaise();
+  });
+}
+for (const button of byId("pre-actions").querySelectorAll("[data-pre]")) {
+  button.addEventListener("click", () => {
+    if (byId("pre-actions").hidden) return;
+    queuedAction = queuedAction?.choice === button.dataset.pre ? null : {
+      choice: button.dataset.pre, identity: connection || table, hand: table.hand, street: table.street,
+    };
+    renderPreActions(false, motion.remaining > 0);
+  });
+}
+document.addEventListener("keydown", event => {
+  const key = { F1: "fold", F2: "call", F3: "raise", F4: "all-in" }[event.key];
+  if (!key || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing ||
+      document.querySelector("dialog[open]") || byId("moves").hidden ||
+      event.target.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+  event.preventDefault();
+  if (!event.repeat && !byId(key).disabled) byId(key).click();
+});
 next.addEventListener("click", () => {
   if (motion.remaining > 0) return;
   if (connection) void roomMove(table.canStart ? "start" : "next");
@@ -249,10 +415,12 @@ next.addEventListener("click", () => {
 });
 byId("rules-btn").addEventListener("click", () => byId("rules").showModal());
 byId("reset-btn").addEventListener("click", () => {
-  if (connection) newTable();
-  else { reset.returnValue = ""; reset.showModal(); }
+  reset.returnValue = "";
+  reset.showModal();
 });
-reset.addEventListener("close", () => { if (reset.returnValue === "reset") newTable(); });
+reset.addEventListener("close", () => {
+  if (reset.returnValue === "reset") { training = readTraining(); newTable(); }
+});
 
 function updateClock() {
   const seconds = table.deadline ? Math.max(0, Math.ceil((table.deadline - Date.now()) / 1000)) : null;
@@ -279,6 +447,7 @@ function accept(remote) {
 
 function connect(remote, token) {
   clearTimeout(timer);
+  trainingClock = null;
   clearTimeout(polling);
   motion.reset();
   loading = false;
@@ -350,6 +519,7 @@ function roomMode(join) {
   byId("create-mode").setAttribute("aria-pressed", String(!join));
   byId("join-mode").setAttribute("aria-pressed", String(join));
   byId("code-field").hidden = !join;
+  byId("room-options").hidden = join;
   byId("room-input").required = join;
   byId("room-submit").textContent = join ? "Join room" : "Create room";
   roomError.textContent = "";
@@ -377,7 +547,9 @@ byId("room-form").addEventListener("submit", async event => {
   try {
     let saved;
     try { saved = joining && sessionStorage.getItem(`river-room:${code}`); } catch { /* storage may be off */ }
-    const remote = await roomRequest(joining ? `/${code}/join` : "", { token: saved, data: { name } });
+    const { preset, seatCount } = readRoom();
+    const data = joining ? { name } : { name, preset, seatCount, fillBots: byId("room-fill").checked };
+    const remote = await roomRequest(joining ? `/${code}/join` : "", { token: saved, data });
     connect(remote, remote.token || saved);
     roomDialog.close();
   } catch (error) {

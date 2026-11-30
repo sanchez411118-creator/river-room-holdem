@@ -1,6 +1,7 @@
 // Both the local HTTP server and the hosted Worker serve the same public game files.
 export const assetTypes = {
   "index.html": "text/html; charset=utf-8",
+  "sw.js": "text/javascript; charset=utf-8",
   "room.css": "text/css; charset=utf-8",
   "motion.css": "text/css; charset=utf-8",
   "skins.css": "text/css; charset=utf-8",
@@ -11,6 +12,7 @@ export const assetTypes = {
   "direct.mjs": "text/javascript; charset=utf-8",
   "rooms.mjs": "text/javascript; charset=utf-8",
   "poker.mjs": "text/javascript; charset=utf-8",
+  "setup.mjs": "text/javascript; charset=utf-8",
   "art/CREDITS.txt": "text/plain; charset=utf-8",
 };
 

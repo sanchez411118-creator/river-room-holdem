@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { Table, botMove, shuffledDeck } from "./poker.mjs";
 import { createMemoryRooms, handleRooms } from "./rooms.mjs";
 import { assetTypes } from "./assets.mjs";
+import { tableSetup } from "./setup.mjs";
 
 const assets = new Map(Object.entries(assetTypes).map(([name, type]) => [`/${name}`, [name, type]]));
 assets.set("/", assets.get("/index.html"));
@@ -30,7 +31,9 @@ function state({ table, revision }) {
   return {
     revision, hand: table.hand, street: table.street, board: table.board, dealer: table.dealer,
     smallBlind: table.small, bigBlind: table.big, actor: table.actor, pot: table.pot,
-    matchOver: table.matchOver, legal: table.actor === 0 ? table.legal() : null, history: table.history,
+    matchOver: table.matchOver, settings: table.settings, blind: table.blind, blindLevel: table.blindLevel,
+    playersRemaining: table.playersRemaining, champion: table.champion,
+    legal: table.actor === 0 ? table.legal() : null, history: table.history,
     players: table.seats.map((seat, index) => ({
       name: seat.name, stack: seat.stack, folded: seat.folded, committed: seat.committed,
       cards: index === 0 || table.result?.showdown && !seat.folded ? seat.cards : [],
@@ -80,7 +83,14 @@ export function createRoomServer() {
         for (const [id, session] of sessions) if (now - session.seen >= ttl) sessions.delete(id);
         if (sessions.size >= 500) return sendJson(response, 503, { error: "Table capacity reached." });
         const id = randomUUID();
-        const session = { table: new Table(), revision: 1, seen: now };
+        const hasBody = Number(request.headers["content-length"]) > 0 || request.headers["transfer-encoding"];
+        const input = hasBody ? await readJson(request) : {};
+        if (!input || typeof input !== "object" || Array.isArray(input)) return sendJson(response, 400, { error: "Invalid table settings." });
+        let pace;
+        try { pace = tableSetup(input.preset, input.seatCount); } catch (error) {
+          return sendJson(response, 400, { error: error.message });
+        }
+        const session = { table: new Table(pace), revision: 1, seen: now };
         deal(session.table);
         sessions.set(id, session);
         return sendJson(response, 201, { id, ...state(session) });

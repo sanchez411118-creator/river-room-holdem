@@ -1,10 +1,20 @@
 # River Room
 
-River Room is a six-seat, no-limit Texas Hold’em game. Play with friends or computer opponents using 1,000 play-money chips per seat. The table handles rotating blinds, minimum raises, all-ins, side pots, split pots, and best-five-card hand rankings.
+River Room runs play-money, no-limit Texas Hold’em tournaments for 2–10 seats. Each player receives the same starting stack. Blinds increase between hands and the last player with chips wins. The game handles heads-up position, minimum raises, short all-ins, side pots and split pots.
 
 ## Play
 
-[Play on GitHub Pages](https://sanchez411118-creator.github.io/river-room-holdem/). Choose **Play with friends**, create a room, and share the invite. The host starts the game. Friends can also take open seats between hands. Computer opponents occupy open seats, and each human turn has a 45-second timer.
+[Play on GitHub Pages](https://sanchez411118-creator.github.io/river-room-holdem/). **Training setup** changes your solo tournament. To play with friends, choose **Play with friends**, set the pace and seat count, then share the invite. The host can fill spare seats with bots or start a human-only table once two people join. Registration closes when the tournament starts. A returning player can resume their seat from the same browser tab.
+
+| Pace | Starting stack | Initial blinds | Double every | Turn clock |
+| --- | ---: | ---: | ---: | ---: |
+| Normal | 3,000 | 10 / 20 | 8 hands | 20 s |
+| Relaxed | 5,000 | 10 / 20 | 15 hands | 30 s |
+| Fast | 1,500 | 25 / 50 | 4 hands | 7 s |
+| Ranking pace | 10,000 | 50 / 100 | 11 hands | 5 s |
+| We Cup pace | 10,000 | 50 / 100 | 22 hands | 12 s |
+
+The presets follow the [PokerTH Web Client](https://github.com/narmod/pokerth-web-client/blob/main/public/modules/create-presets.mjs). Matches run on River Room. On timeout, a player checks if possible and folds when facing a bet. Hands advance automatically.
 
 Open **Skins** to choose a table host, card back and matching deal and win effects. You can switch during a hand. The game remembers your choice on this device. [Artwork credits](art/CREDITS.txt)
 
@@ -41,13 +51,13 @@ curl -X POST http://127.0.0.1:8787/api/tables/TABLE_ID/action \
 
 | Method and path | Result |
 | --- | --- |
-| `POST /api/rooms` | Create a room with a JSON body containing `name` |
+| `POST /api/rooms` | Create a room with `name` and optional `preset`, `seatCount`, `fillBots` |
 | `POST /api/rooms/{code}/join` | Join with a JSON body containing `name` |
 | `GET /api/rooms/{code}` | Read the current view for your seat |
 | `POST /api/rooms/{code}/start` | Start the first hand as host |
 | `POST /api/rooms/{code}/action` | Act when it is your turn |
 | `POST /api/rooms/{code}/next` | Deal another hand |
 
-Supply the returned seat token as an `Authorization: Bearer TOKEN` header after joining. For start, action, and next requests, pass the current `revision`. The action format matches the solo API. A 409 carrying an updated view means the caller should replace its local state before retrying.
+Supply the returned seat token as an `Authorization: Bearer TOKEN` header after joining. For start, action, and next requests, pass the current `revision`. The action format matches the solo API. A 409 carrying an updated view means the caller should replace its local state before retrying. Both create APIs accept a `seatCount` from 2 to 10 and the preset IDs `normal`, `relaxed`, `fast`, `ranking` or `wecup`. The host can deal the next hand early. Polling advances a room after its between-hand countdown.
 
 `npm start` runs both APIs locally. Multiplayer uses in-memory rooms locally and D1 on the hosted Worker. To build the Worker bundle, run `npm run build`.

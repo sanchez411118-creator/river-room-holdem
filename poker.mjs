@@ -7,7 +7,27 @@ export const HAND_NAMES = [
   "High card", "One pair", "Two pair", "Three of a kind", "Straight",
   "Flush", "Full house", "Four of a kind", "Straight flush",
 ];
-export const NAMES = ["You", "Maya", "Atlas", "Jules", "Ivy", "Nico"];
+export const NAMES = ["You", "Maya", "Atlas", "Jules", "Ivy", "Nico", "Ada", "Sol", "Remy", "Kai"];
+export const TOURNAMENT_DEFAULTS = Object.freeze({
+  seatCount: 10, startingStack: 3000, smallBlind: 10, handsPerLevel: 8,
+});
+
+export function tournamentSettings(input = {}) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("Invalid tournament settings.");
+  function integer(key, minimum, maximum) {
+    const value = input[key] === undefined ? TOURNAMENT_DEFAULTS[key] : input[key];
+    if (!Number.isInteger(value) || value < minimum || value > maximum) {
+      throw new Error(`${key} must be a whole number from ${minimum} to ${maximum}.`);
+    }
+    return value;
+  }
+  return {
+    seatCount: integer("seatCount", 2, 10),
+    startingStack: integer("startingStack", 1000, 1000000),
+    smallBlind: integer("smallBlind", 1, 20000),
+    handsPerLevel: integer("handsPerLevel", 1, 999),
+  };
+}
 const STREETS = ["Preflop", "Flop", "Turn", "River"];
 const nextIndex = (index, size) => (index + 1) % size;
 
@@ -87,8 +107,11 @@ export function bestHand(cards) {
 }
 
 export class Table {
-  constructor() {
-    this.seats = NAMES.map(name => ({ name, stack: 1000, cards: [], folded: false,
+  constructor(settings) {
+    // Snapshots and clients from before tournaments used six fixed-blind seats.
+    this.settings = settings === undefined ? null : tournamentSettings(settings);
+    this.seats = NAMES.slice(0, this.settings?.seatCount ?? 6).map(name => ({
+      name, stack: this.settings?.startingStack ?? 1000, cards: [], folded: false,
       round: 0, committed: 0, actedAt: null, last: "", pressure: 0 }));
     this.hand = 0;
     this.dealer = -1;
@@ -96,7 +119,7 @@ export class Table {
     this.street = "Ready";
     this.board = [];
     this.deck = [];
-    this.blind = 20;
+    this.blind = (this.settings?.smallBlind ?? 10) * 2;
     this.price = 0;
     this.raiseSize = this.blind;
     this.history = [];
@@ -106,7 +129,18 @@ export class Table {
 
   get pot() { return this.seats.reduce((sum, player) => sum + player.committed, 0); }
   get ended() { return this.hand > 0 && this.actor < 0; }
-  get matchOver() { return this.ended && ((this.solo !== false && this.seats[0].stack === 0) || this.seats.filter(p => p.stack > 0).length === 1); }
+  get blindLevel() {
+    return this.settings ? 1 + Math.floor(Math.max(0, this.hand - 1) / this.settings.handsPerLevel) : 1;
+  }
+  get playersRemaining() {
+    return this.seats.filter(seat => seat.stack > 0 || (this.actor >= 0 && !seat.folded && seat.cards.length)).length;
+  }
+  get champion() {
+    return this.ended && this.playersRemaining === 1 ? this.seats.findIndex(seat => seat.stack > 0) : -1;
+  }
+  get matchOver() {
+    return this.champion >= 0 || (this.ended && !this.settings && this.solo !== false && this.seats[0].stack === 0);
+  }
 
   note(text) { this.history.push(text); }
 
@@ -127,6 +161,11 @@ export class Table {
     this.board = [];
     this.result = null;
     this.history = [];
+    if (this.settings) {
+      const priorBlind = this.blind;
+      this.blind = this.settings.smallBlind * 2 ** (1 + Math.min(30, this.blindLevel - 1));
+      if (this.blind !== priorBlind) this.note(`Level ${this.blindLevel} · blinds ${this.blind / 2} / ${this.blind}`);
+    }
     this.street = STREETS[0];
     this.price = this.blind;
     this.raiseSize = this.blind;
@@ -136,6 +175,8 @@ export class Table {
     const seated = seat => !seat.folded;
     this.dealer = this.nextSeat(this.dealer, seated);
     const headsUp = this.seats.filter(seated).length === 2;
+    // On the transition to heads-up, the previous big blind cannot pay twice in a row.
+    if (headsUp && this.nextSeat(this.dealer, seated) === this.big) this.dealer = this.big;
     const small = headsUp ? this.dealer : this.nextSeat(this.dealer, seated);
     const big = this.nextSeat(small, seated);
     this.small = small;
@@ -281,6 +322,12 @@ export class Table {
       if (payouts[index]) this.note(`${seat.name} wins ${payouts[index]}${showdown ? ` · ${ranks[index].name}` : ""}`);
     });
     this.result = { showdown, ranks, payouts, refunds, pot };
+    if (this.settings) {
+      for (const seat of this.seats) {
+        if (seat.cards.length && seat.stack === 0) this.note(`Eliminated · ${seat.name}`);
+      }
+      if (this.champion >= 0) this.note(`Tournament champion · ${this.seats[this.champion].name}`);
+    }
   }
 }
 
@@ -430,7 +477,7 @@ export function botMove(table, random = Math.random) {
   if (board.length === 5 && rankForEquity(board.map(card => cardIds.get(card))) === ((8 << 20) | (14 << 16))) {
     return { type: rule.toCall ? "call" : "check" };
   }
-  const style = BOT_STYLES[actor];
+  const style = BOT_STYLES[actor % BOT_STYLES.length];
   const preflop = board.length === 0;
   const anchor = preflop ? table.big : table.dealer;
   const order = index => (index - anchor - 1 + seats.length) % seats.length;

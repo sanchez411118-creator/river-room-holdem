@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Play no-limit Texas Hold’em at River Room. Take a seat against five computer opponents or invite friends to a private table.">
+  <meta name="description" content="Play a no-limit Hold’em tournament with 2 to 10 seats. Train against bots or invite friends to a private table.">
   <meta name="theme-color" content="#0c1617">
   <title>River Room — Texas Hold’em</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60'%3E%3Crect width='60' height='60' rx='13' fill='%23141c15'/%3E%3Ctext x='30' y='43' text-anchor='middle' font-size='42' fill='%23e1b873'%3E%E2%99%A0%3C/text%3E%3C/svg%3E">
@@ -21,7 +21,7 @@
       </a>
       <div class="header-actions">
         <button class="quiet" id="rules-btn" type="button" aria-label="How to play – Rules"><span class="full-label">How to play</span><span class="short-label">Rules</span></button>
-        <button class="quiet" id="reset-btn" type="button" aria-label="Solo table"><span class="full-label">Solo table</span><span class="short-label">Solo</span></button>
+        <button class="quiet" id="reset-btn" type="button" aria-label="Set up training"><span class="full-label">Training setup</span><span class="short-label">Training</span></button>
         <button class="outline online-button" id="online-btn" type="button" aria-label="Play with friends"><span class="invite-icon" aria-hidden="true"></span><span class="full-label">Play with friends</span><span class="short-label">Friends</span></button>
       </div>
     </div>
@@ -35,7 +35,7 @@
       </div>
       <div class="blinds">
         <span class="blind-chips" aria-hidden="true"><i></i><i></i></span>
-        <span>BLINDS</span><strong>10 / 20</strong>
+        <span id="table-level">LEVEL 1 · BLINDS</span><strong id="table-blinds">10 / 20</strong>
       </div>
     </section>
 
@@ -75,14 +75,25 @@
             <span id="hand-rank"></span>
           </div>
           <div class="moves" id="moves" hidden>
-            <button type="button" class="fold" id="fold">Fold</button>
-            <button type="button" class="call" id="call">Check</button>
-            <button type="button" class="primary" id="raise">Raise</button>
+            <button type="button" class="fold" id="fold" aria-keyshortcuts="F1" title="Fold (F1)">Fold</button>
+            <button type="button" class="call" id="call" aria-keyshortcuts="F2" title="Check or call (F2)">Check</button>
+            <button type="button" class="primary" id="raise" aria-keyshortcuts="F3" title="Bet or raise (F3)">Raise</button>
+            <button type="button" class="outline shove" id="all-in" aria-keyshortcuts="F4" title="All in (F4)">All in</button>
           </div>
           <div class="sizing" id="sizing" hidden>
-            <button type="button" class="outline" id="min">Min</button>
-            <label class="range-label"><span class="sr-only">Total bet or raise</span><input id="amount" type="range" min="20" max="1000" value="20"></label>
-            <button type="button" class="outline" id="max">Max</button>
+            <div class="bet-presets" role="group" aria-label="Choose bet size">
+              <button type="button" class="outline" id="min">Min</button>
+              <button type="button" class="outline" data-pot="0.33" aria-label="One third of the pot">⅓</button>
+              <button type="button" class="outline" data-pot="0.5" aria-label="Half the pot">½</button>
+              <button type="button" class="outline" data-pot="1" aria-label="Full pot">Pot</button>
+            </div>
+            <label class="range-label"><span class="sr-only">Total bet or raise</span><input id="amount" type="range" step="1"></label>
+            <label class="bet-entry"><span class="sr-only">Exact bet or raise total</span><input id="bet-total" type="number" step="1" inputmode="numeric"></label>
+          </div>
+          <div class="pre-actions" id="pre-actions" role="group" aria-label="Choose an action for your next turn" hidden>
+            <span>Next action</span>
+            <button class="outline" type="button" data-pre="check" aria-pressed="false">Check if free</button>
+            <button class="outline" type="button" data-pre="check-fold" aria-pressed="false">Check / fold</button>
           </div>
           <button type="button" class="primary next" id="next" hidden>Deal next hand</button>
         </div>
@@ -96,6 +107,8 @@
             <div><dt>Net chips</dt><dd id="net">0</dd></div>
           </dl>
           <div class="session-foot"><span id="hand-number">Hand 01</span><span id="deck-source">Shuffling deck</span></div>
+          <div class="session-foot tournament-status"><span id="players-left"></span><span id="next-level"></span></div>
+          <div id="table-countdown" class="clock-label"></div>
         </section>
 
         <section class="panel history">
@@ -145,26 +158,36 @@
   <dialog id="rules">
     <form method="dialog" class="dialog-content">
       <div class="dialog-heading"><h2>How to play</h2><button class="outline" value="close" aria-label="Close rules">×</button></div>
-      <p>Build your best five-card hand from your two private cards and the five community cards. Win the pot at showdown or by being the last player in the hand.</p>
+      <p>Everyone starts with the same stack. The blinds double as the tournament progresses. Win all the chips to take the table.</p>
+      <p>You receive two private cards. Bet before the flop, after the three-card flop, on the turn and on the river. At showdown, the best five of your seven cards win. If everyone else folds, you win immediately.</p>
       <ul class="rules-list">
         <li><strong>Fold</strong> gives up your hand.</li>
         <li><strong>Check</strong> passes the action when you have nothing to call.</li>
         <li><strong>Call</strong> matches the current bet up to your available chips.</li>
-        <li><strong>Bet or raise</strong> sets a new total for this betting round. Use the slider to choose the amount.</li>
+        <li><strong>Bet or raise</strong> sets your total for this betting round. Enter an amount, use the slider or choose a fraction of the pot.</li>
+        <li><strong>All-in</strong> commits your remaining chips. A shorter stack can win only the pots it contributed to. Tied hands split their pot.</li>
       </ul>
       <p><strong>Hand rankings, strongest first</strong></p>
       <ol class="rank-list">
         <li>Straight flush</li><li>Four of a kind</li><li>Full house</li><li>Flush</li><li>Straight</li>
         <li>Three of a kind</li><li>Two pair</li><li>One pair</li><li>High card</li>
       </ol>
-      <p class="dialog-note">Each seat starts with 1,000 play-money chips. The table runs until you bust or take every chip.</p>
+      <p class="dialog-note">On your turn, F1 folds, F2 checks or calls, F3 bets or raises, and F4 goes all-in. When your clock expires you check if possible, otherwise fold.</p>
     </form>
   </dialog>
-  <dialog id="reset-dialog">
+  <template id="tournament-fields">
+    <div class="tournament-fields">
+      <label class="field">Pace<select data-field="preset"></select></label>
+      <label class="field">Seats<select data-field="seats"></select></label>
+    </div>
+    <p class="structure-summary" data-field="summary" aria-live="polite"></p>
+  </template>
+  <dialog id="reset-dialog" aria-labelledby="training-title">
     <form method="dialog" class="dialog-content">
-      <h2>Start a new table?</h2>
-      <p>Each seat will start over with 1,000 chips.</p>
-      <div class="dialog-actions"><button class="outline" value="cancel" autofocus>Keep playing</button><button class="primary" value="reset">New table</button></div>
+      <h2 id="training-title">Training tournament</h2>
+      <p>Start a fresh table against computer opponents.</p>
+      <div id="solo-settings"></div>
+      <div class="dialog-actions"><button class="outline" value="cancel" autofocus>Keep playing</button><button class="primary" value="reset">Start training</button></div>
     </form>
   </dialog>
   <dialog id="room-dialog">
@@ -176,10 +199,19 @@
       </div>
       <label class="field">Display name<input id="room-name" required maxlength="18" autocomplete="nickname" placeholder="Your name"></label>
       <label class="field" id="code-field" hidden>Invite code<input id="room-input" minlength="8" maxlength="8" autocomplete="off" spellcheck="false" placeholder="8-character code"></label>
+      <div id="room-options">
+        <div id="room-settings"></div>
+        <label class="fill-seats"><input type="checkbox" id="room-fill" checked> Fill empty seats with bots</label>
+      </div>
       <p class="dialog-note" id="room-note" hidden>The host keeps this tab open while friends play.</p>
       <p id="room-error" role="status"></p>
       <button class="primary next" id="room-submit" type="submit">Create room</button>
     </form>
   </dialog>
+  <script>
+    if ("serviceWorker" in navigator && window.isSecureContext) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+  </script>
 </body>
 </html>
