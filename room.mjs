@@ -1,7 +1,7 @@
 import { Table, bestHand, botMove, loadDeck } from "./poker.mjs";
 import { closeDirectRoom, directRooms, roomRequest, validRoomCode } from "./online.mjs";
 import { createTableMotion } from "./motion.mjs";
-import { initializeSkins } from "./skins.mjs";
+import { initializeSkins } from "./skins.mjs?v=roster2";
 import { PACES, tableSetup } from "./setup.mjs";
 
 initializeSkins();

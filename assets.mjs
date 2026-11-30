@@ -16,7 +16,7 @@ export const assetTypes = {
   "art/CREDITS.txt": "text/plain; charset=utf-8",
 };
 
-for (const skin of ["sakura", "moon", "ember"]) {
+for (const skin of ["sakura", "moon", "ember", "ellen", "miyabi", "qingyi"]) {
   assetTypes[`art/${skin}.svg`] = "image/svg+xml";
   assetTypes[`art/${skin}.webp`] = "image/webp";
 }

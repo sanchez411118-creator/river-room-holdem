@@ -3,6 +3,7 @@ export function initializeSkins() {
   const dialog = document.getElementById("skins-dialog");
   const opener = document.getElementById("skins-button");
   const options = [...dialog.querySelectorAll("[data-equip]")];
+  const sourceLink = dialog.querySelector(".art-source");
   const storageKey = "river-room.skin";
 
   function equip(id) {
@@ -10,6 +11,9 @@ export function initializeSkins() {
     root.dataset.skin = choice.dataset.equip;
     for (const option of options) option.setAttribute("aria-pressed", String(option === choice));
     const name = choice.querySelector(".look-name").textContent;
+    sourceLink.href = choice.dataset.original;
+    sourceLink.dataset.artFor = choice.dataset.equip;
+    sourceLink.textContent = name + " · 看官方全身原画";
     document.getElementById("host-name").textContent = name;
     document.getElementById("host-english").textContent = choice.querySelector(".look-english").textContent;
     document.getElementById("host-title").textContent = choice.querySelector(".look-sub > :last-child").textContent;

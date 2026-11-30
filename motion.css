@@ -24,6 +24,15 @@ html[data-skin="ember"] .motion-layer {
   --fx-bright: #ff9175;
   --fx-paper: #ffe8cb;
 }
+html[data-skin="ellen"] .motion-layer {
+  --fx-host: "艾莲"; --fx-dark: #202434; --fx-ink: #603c54; --fx-bright: #ff91af; --fx-paper: #ecf7ff;
+}
+html[data-skin="miyabi"] .motion-layer {
+  --fx-host: "星见雅"; --fx-dark: #202b41; --fx-ink: #395378; --fx-bright: #a7d8ff; --fx-paper: #f3fbff;
+}
+html[data-skin="qingyi"] .motion-layer {
+  --fx-host: "青衣"; --fx-dark: #143531; --fx-ink: #345d50; --fx-bright: #a9f3cb; --fx-paper: #fff1bd;
+}
 
 .motion-covered { visibility: hidden; }
 .motion-token { position: absolute; z-index: 1; transform-origin: center; }
@@ -91,6 +100,33 @@ html[data-skin="ember"] .deal-trail::after {
   background: repeating-linear-gradient(122deg, transparent 0 2px, #ffbc91 2px 4px);
   clip-path: polygon(15% 5%, 98% 0, 72% 74%, 0 100%);
 }
+html[data-skin="ellen"] .deal-trail::before {
+  height: 5px;
+  background: radial-gradient(ellipse at 50% -35%, transparent 50%, #f8b7d3 54% 65%, transparent 70%) 0 0 / 16px 5px repeat-x;
+}
+html[data-skin="ellen"] :is(.trail-fleck, .award-particle),
+html[data-skin="ellen"] .deal-trail::after {
+  width: 15px; height: 10px; background: linear-gradient(150deg, #fff1f7, #ffa4bd 65%, #97c5e5);
+  clip-path: polygon(0 88%, 24% 62%, 35% 24%, 72% 0, 67% 27%, 71% 56%, 100% 88%, 65% 78%, 42% 100%, 20% 84%);
+}
+html[data-skin="miyabi"] .deal-trail::before {
+  height: 4px; background: linear-gradient(178deg, transparent 0 30%, #e9fcff 41% 47%, #88bbff 49% 56%, transparent 64%);
+}
+html[data-skin="miyabi"] :is(.trail-fleck, .award-particle),
+html[data-skin="miyabi"] .deal-trail::after {
+  width: 17px; height: 6px; background: linear-gradient(155deg, #f5fdff 45%, #89bdfd 47%, #ccdcff 73%);
+  clip-path: polygon(0 93%, 70% 5%, 100% 0, 37% 89%);
+}
+html[data-skin="qingyi"] .deal-trail::before {
+  height: 3px; background: repeating-linear-gradient(90deg, #cdf1b9 0 8px, #ffe7ad 8px 10px, transparent 10px 14px);
+}
+html[data-skin="qingyi"] :is(.trail-fleck, .award-particle),
+html[data-skin="qingyi"] .deal-trail::after {
+  width: 10px; height: 10px; clip-path: none; border-radius: 50%;
+  background: conic-gradient(from 22deg, #cfefe2 0 24%, transparent 24% 36%, #ffdea0 38% 81%, transparent 82% 90%, #cfefe2 91% 100%);
+  -webkit-mask: radial-gradient(circle, transparent 38%, black 42%);
+  mask: radial-gradient(circle, transparent 38%, black 42%);
+}
 @keyframes card-ribbon {
   0% { clip-path: inset(0 100% 0 0); opacity: 0; }
   18% { opacity: .85; }
@@ -127,7 +163,7 @@ html[data-skin="ember"] .deal-trail::after {
 }
 .award-portrait {
   position: absolute; inset: 0 auto 0 2%; width: 39%;
-  background: var(--skin-portrait, url("./art/sakura.webp?v=agents")) var(--portrait-x, 73%) 9% / 185% auto no-repeat;
+  background: var(--skin-portrait, url("./art/sakura.webp?v=agents")) var(--face-x, var(--portrait-x, 73%)) var(--award-y, 9%) / 185% auto no-repeat;
   -webkit-mask-image: linear-gradient(100deg, transparent, #000 9% 74%, transparent 100%);
   mask-image: linear-gradient(100deg, transparent, #000 9% 74%, transparent 100%);
   animation: award-portrait 1240ms cubic-bezier(.16,.74,.26,1) both;
@@ -150,7 +186,7 @@ html[data-skin="ember"] .deal-trail::after {
   animation: award-stamp 700ms cubic-bezier(.18,.72,.26,1) both;
 }
 .award-particle:nth-child(3n+2) { box-shadow: 0 0 3px #fff2db80; }
-html:not([data-skin="moon"]):not([data-skin="ember"]) .award-particle:nth-child(3n+2) {
+html[data-skin="sakura"] .award-particle:nth-child(3n+2) {
   width: 10px; height: 10px; border-radius: 0;
   background: linear-gradient(120deg, #fff7ec, #c0afeb);
   clip-path: polygon(50% 0, 62% 35%, 100% 50%, 62% 64%, 50% 100%, 38% 65%, 0 50%, 38% 36%);
@@ -161,6 +197,9 @@ html:not([data-skin="moon"]):not([data-skin="ember"]) .award-particle:nth-child(
 }
 html[data-skin="moon"] .award-particle { width: 16px; height: 7px; animation-name: award-voltage; }
 html[data-skin="ember"] .award-particle { top: calc(20% + var(--origin)); width: 12px; height: 12px; animation-name: award-claws; }
+html[data-skin="ellen"] .award-particle { top: calc(24% + var(--origin)); animation-name: award-surf; }
+html[data-skin="miyabi"] .award-particle { width: 21px; height: 8px; animation-name: award-sleet; }
+html[data-skin="qingyi"] .award-particle { top: calc(19% + var(--origin)); width: 13px; height: 13px; animation-name: award-pulse; }
 @keyframes award-arrival {
   0% { transform: translateX(-66%) skewX(-7deg); opacity: 0; }
   15% { transform: translateX(-49%); opacity: 1; }
@@ -196,6 +235,21 @@ html[data-skin="ember"] .award-particle { top: calc(20% + var(--origin)); width:
   0% { transform: translate(0,20px) scale(.4); opacity: 0; }
   20%, 60% { opacity: 1; }
   100% { transform: translate(var(--drift), -90px) rotate(var(--spin)) scale(.7); opacity: 0; }
+}
+@keyframes award-surf {
+  0% { transform: translate(-20px, 9px) rotate(-22deg) scale(.7); opacity: 0; }
+  30%, 55% { transform: translate(0, -9px) rotate(4deg); opacity: .9; }
+  100% { transform: translate(var(--drift), 24px) rotate(26deg); opacity: 0; }
+}
+@keyframes award-sleet {
+  0% { transform: translate(26px, -4px) rotate(-18deg) scaleX(.35); opacity: 0; }
+  20%, 55% { opacity: .98; }
+  100% { transform: translate(-64px, 80px) rotate(-32deg) scaleX(1.25); opacity: 0; }
+}
+@keyframes award-pulse {
+  0% { transform: translate(0, 12px) scale(.25); opacity: 0; }
+  25%, 48% { opacity: .92; }
+  100% { transform: translate(var(--drift), -38px) rotate(115deg) scale(1.9); opacity: 0; }
 }
 @media (max-width: 530px) {
   .award-banner { top: 1%; width: 86%; height: 76px; }

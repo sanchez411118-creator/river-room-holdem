@@ -1,11 +1,13 @@
 const scope = new URL(self.registration.scope);
 const prefix = `river-room-shell:${scope.pathname}:`;
-const cacheName = `${prefix}tournament-1`;
+const cacheName = `${prefix}wardrobe-2`;
 const fileNames = [
   "index.html", "room.css", "skins.css", "motion.css",
   "room.mjs", "poker.mjs", "setup.mjs", "motion.mjs", "skins.mjs", "online.mjs", "direct.mjs", "rooms.mjs",
   "art/sakura.webp", "art/moon.webp", "art/ember.webp",
   "art/sakura.svg", "art/moon.svg", "art/ember.svg", "art/CREDITS.txt",
+  "art/ellen.webp", "art/miyabi.webp", "art/qingyi.webp",
+  "art/ellen.svg", "art/miyabi.svg", "art/qingyi.svg",
 ];
 const files = new Set(fileNames.map(name => new URL(name, scope).href));
 const home = new URL("index.html", scope).href;
