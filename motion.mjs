@@ -107,7 +107,7 @@ export function createTableMotion(surface, refresh) {
     title.textContent = winners.length > 1 ? "Pot shared" : isHero ? "You win" : `${table.seats[winner].name} wins`;
     count.textContent = `${table.result.payouts.reduce((sum, chips) => sum + chips, 0).toLocaleString("en-US")} chips`;
     copy.append(host, title, count);
-    banner.append(node("award-portrait"), copy, node("award-crest"), node("award-bells"));
+      banner.append(node("award-portrait"), copy, node("award-crest"), node("award-mark"));
     for (let index = 0; index < 11; index++) {
       const particle = node("award-particle");
       particle.style.left = `${4 + index * 9}%`;
