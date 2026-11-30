@@ -3,24 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Play no-limit Texas Hold’em against five computer opponents in your browser.">
-  <meta name="theme-color" content="#101610">
+  <meta name="description" content="Play no-limit Texas Hold’em at River Room. Take a seat against five computer opponents or invite friends to a private table.">
+  <meta name="theme-color" content="#0c1617">
   <title>River Room — Texas Hold’em</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60'%3E%3Crect width='60' height='60' rx='13' fill='%23141c15'/%3E%3Ctext x='30' y='43' text-anchor='middle' font-size='42' fill='%23e1b873'%3E%E2%99%A0%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="./room.css">
+  <link rel="stylesheet" href="./motion.css">
   <script type="module" src="./room.mjs"></script>
 </head>
 <body>
   <header class="site-header">
     <div class="header-inner">
       <a class="brand" href="./" aria-label="River Room home">
-        <span class="brand-icon" aria-hidden="true">♠</span>
+        <span class="brand-icon" aria-hidden="true"><span>♠</span></span>
         <span>River <em>Room</em></span>
       </a>
       <div class="header-actions">
-        <button class="quiet" id="rules-btn" type="button">How to play</button>
-        <button class="quiet" id="reset-btn" type="button">Solo table</button>
-        <button class="outline online-button" id="online-btn" type="button">Play with friends</button>
+        <button class="quiet" id="rules-btn" type="button" aria-label="How to play – Rules"><span class="full-label">How to play</span><span class="short-label">Rules</span></button>
+        <button class="quiet" id="reset-btn" type="button" aria-label="Solo table"><span class="full-label">Solo table</span><span class="short-label">Solo</span></button>
+        <button class="outline online-button" id="online-btn" type="button" aria-label="Play with friends"><span class="invite-icon" aria-hidden="true"></span><span class="full-label">Play with friends</span><span class="short-label">Friends</span></button>
       </div>
     </div>
   </header>
@@ -29,9 +30,10 @@
     <section class="heading" aria-labelledby="page-title">
       <div>
         <p class="eyebrow">NO-LIMIT POKER</p>
-        <h1 id="page-title">Texas Hold’em</h1>
+        <h1 id="page-title">Texas <em>Hold’em</em></h1>
       </div>
       <div class="blinds">
+        <span class="blind-chips" aria-hidden="true"><i></i><i></i></span>
         <span>BLINDS</span><strong>10 / 20</strong>
       </div>
     </section>
@@ -47,6 +49,7 @@
           <div class="table" aria-label="Poker table">
             <div class="felt" aria-hidden="true"></div>
             <div class="table-emblem" aria-hidden="true">♠</div>
+            <div class="deck" id="deal-deck" aria-hidden="true"><div class="deck-face"></div></div>
             <div class="board-area">
               <div class="street" id="street">PREFLOP</div>
               <div class="board" id="board" aria-label="Community cards"></div>

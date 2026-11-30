@@ -1,5 +1,6 @@
 import { Table, bestHand, botMove, loadDeck } from "./poker.mjs";
 import { closeDirectRoom, directRooms, roomRequest, validRoomCode } from "./online.mjs";
+import { createTableMotion } from "./motion.mjs";
 
 const byId = id => document.getElementById(id);
 const numbers = new Intl.NumberFormat("en-US");
@@ -23,6 +24,7 @@ let connection;
 let polling;
 let moving = false;
 let joining = false;
+const motion = createTableMotion(document.querySelector(".table"), resetAmount => render(resetAmount));
 
 const heroIndex = () => connection ? table.you : 0;
 const seatLabel = (seat, index) => index === heroIndex() ? "You" : seat.name;
@@ -55,6 +57,7 @@ function card(code) {
 
 function renderSeat(seat, index) {
   const node = element("div", "seat");
+  node.dataset.seat = index;
   const cards = element("div", "private-cards");
   const won = table.result?.payouts[index];
   const hero = index === heroIndex();
@@ -63,7 +66,7 @@ function renderSeat(seat, index) {
   node.classList.toggle("folded", seat.folded);
   node.classList.toggle("active", active);
   node.classList.toggle("winner", Boolean(won));
-  for (const code of seat.cards) cards.append(card(connection || hero || table.result?.showdown && !seat.folded ? code : "back"));
+  for (const code of seat.cards) cards.append(card(hero || table.result?.showdown && !seat.folded ? code : "back"));
   const plate = element("div", "nameplate");
   const name = element("span", "seat-name", seatLabel(seat, index));
   name.title = seat.name;
@@ -98,6 +101,18 @@ function resultText() {
 
 function legal() { return connection ? table.legal : table.legal(); }
 
+function visibleHistory(phase, awaitingAward) {
+  if (!phase && !awaitingAward) return table.history.toReversed();
+  // The engine writes one final history entry per paid seat, including split pots.
+  let end = table.history.length - (awaitingAward ? table.result.payouts.filter(Boolean).length : 0);
+  const following = { Preflop: "Flop", Flop: "Turn", Turn: "River" }[phase?.street];
+  if (following) {
+    const divider = table.history.indexOf(`— ${following} —`);
+    if (divider >= 0) end = Math.min(end, divider);
+  }
+  return table.history.slice(0, end).reverse();
+}
+
 function updateRaise() {
   const rule = legal();
   if (table.actor !== heroIndex() || !rule?.canRaise) return;
@@ -111,16 +126,30 @@ function render(resetAmount = true) {
   const { actor } = table;
   const index = heroIndex();
   const hero = table.seats[index];
-  const yours = actor === index && !loading && !moving;
-  const rule = yours ? legal() : null;
   const lobby = connection && !table.started;
-  byId("street").textContent = lobby ? "ROOM LOBBY" : table.street.toUpperCase();
   board.replaceChildren(...Array.from({ length: 5 }, (_, index) => card(table.board[index])));
   seats.replaceChildren(...table.seats.map((_, offset) => (offset + index) % 6)
     .map(seatIndex => renderSeat(table.seats[seatIndex], seatIndex)));
+  motion.sync(table);
+  const presenting = motion.remaining > 0;
+  const phase = motion.phase;
+  const yours = actor === index && !loading && !moving && !presenting;
+  const rule = yours ? legal() : null;
+  byId("street").textContent = lobby ? "ROOM LOBBY" : (phase?.street || table.street).toUpperCase();
+  const awaitingAward = Boolean(table.result && presenting && !phase?.award);
+  if (awaitingAward) {
+    for (const seat of seats.children) {
+      seat.querySelector(".seat-stack").textContent = number(motion.unpaidStack(table, Number(seat.dataset.seat)));
+    }
+    for (const winner of seats.querySelectorAll(".winner")) {
+      winner.classList.remove("winner");
+      winner.querySelector(".seat-note")?.remove();
+    }
+  }
   byId("pot").textContent = number(table.pot);
-  byId("stack").textContent = number(hero.stack);
-  const net = hero.stack + (table.ended ? 0 : hero.committed) - 1000;
+  const balance = awaitingAward ? motion.unpaidStack(table, index) : hero.stack;
+  byId("stack").textContent = number(balance);
+  const net = balance + (table.ended && !awaitingAward ? 0 : hero.committed) - 1000;
   const netNode = byId("net");
   netNode.textContent = net > 0 ? `+${number(net)}` : number(net);
   netNode.className = net > 0 ? "gain" : net < 0 ? "loss" : "";
@@ -129,15 +158,15 @@ function render(resetAmount = true) {
   byId("history-number").textContent = current;
   byId("deck-source").textContent = connection ? "Online room"
     : loading ? "Shuffling deck" : table.source === "api" ? "API deck" : "Local shuffle";
-  history.replaceChildren(...table.history.toReversed().map(line => element("li", line.startsWith("—") ? "phase" : "", line)));
+  history.replaceChildren(...visibleHistory(phase, awaitingAward).map(line => element("li", line.startsWith("—") ? "phase" : "", line)));
 
   const message = lobby ? (table.canStart ? "Share the invite to fill seats" : "Waiting for the host to start")
-    : moving ? "Sending move…" : loading ? "Dealing a hand…" : yours ? "Your move"
+    : moving ? "Sending move…" : loading ? "Dealing a hand…" : phase ? phase.message : yours ? "Your move"
     : actor >= 0 ? `${table.seats[actor].name} is thinking…` : table.result ? resultText() : "Ready to deal";
   if (status.textContent !== message) status.textContent = message;
   byId("turn").classList.toggle("yours", yours);
   const rank = hero.cards.length && !hero.folded ? bestHand([...hero.cards, ...table.board]) : null;
-  byId("hand-rank").textContent = rank?.name || "";
+  byId("hand-rank").textContent = presenting ? "" : rank?.name || "";
   byId("moves").hidden = !yours;
   byId("sizing").hidden = !rule?.canRaise || rule.min === rule.max;
   raise.disabled = !rule?.canRaise;
@@ -151,7 +180,7 @@ function render(resetAmount = true) {
       updateRaise();
     }
   }
-  next.hidden = loading || moving || (connection ? !table.canStart && (!table.ended || table.finished) : !table.ended);
+  next.hidden = loading || moving || presenting || (connection ? !table.canStart && (!table.ended || table.finished) : !table.ended);
   next.textContent = lobby ? "Start game" : table.matchOver ? "Play again" : "Deal next hand";
   byId("room-bar").hidden = !connection;
   if (connection) {
@@ -170,7 +199,7 @@ function continueGame() {
       const { type, total } = botMove(table);
       table.act(type, total);
       continueGame();
-    }, 330);
+    }, 330 + motion.remaining);
   }
 }
 
@@ -189,12 +218,14 @@ async function deal() {
 function newTable() {
   clearTimeout(timer);
   disconnect();
+  motion.reset();
   table = new Table();
   loading = false;
   void deal();
 }
 
 function play(type, total) {
+  if (motion.remaining > 0) return;
   if (connection) { void roomMove("action", { type, total }); return; }
   if (loading || table.actor !== 0) return;
   table.act(type, total);
@@ -208,6 +239,7 @@ amount.addEventListener("input", updateRaise);
 byId("min").addEventListener("click", () => { amount.value = amount.min; updateRaise(); });
 byId("max").addEventListener("click", () => { amount.value = amount.max; updateRaise(); });
 next.addEventListener("click", () => {
+  if (motion.remaining > 0) return;
   if (connection) void roomMove(table.canStart ? "start" : "next");
   else if (table.matchOver) newTable();
   else void deal();
@@ -245,6 +277,7 @@ function accept(remote) {
 function connect(remote, token) {
   clearTimeout(timer);
   clearTimeout(polling);
+  motion.reset();
   loading = false;
   moving = false;
   connection = { code: remote.code, token };

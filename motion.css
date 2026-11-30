@@ -1,0 +1,40 @@
+.motion-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.motion-covered { visibility: hidden; }
+.motion-token { position: absolute; transform-origin: center; }
+.motion-token .motion-flip {
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+}
+.motion-token .card {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+.motion-token .motion-front { transform: rotateY(180deg); }
+.motion-token.hole .card { border-radius: 4px; }
+.motion-token.hole .rank { font-size: min(1em, 15px); }
+.motion-token.hole .suit { font-size: min(1.3em, 21px); }
+.motion-chip {
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  box-shadow: 0 2px 0 #704218, 0 4px 3px #10160d70;
+}
+.seat.folded .private-cards { opacity: .35; }
+
+@media (prefers-reduced-motion: reduce) {
+  .motion-layer { display: none; }
+  .motion-covered { visibility: visible; }
+}
