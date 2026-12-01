@@ -8,6 +8,7 @@ import { tableSetup } from "./setup.mjs";
 
 const assets = new Map(Object.entries(assetTypes).map(([name, type]) => [`/${name}`, [name, type]]));
 assets.set("/", assets.get("/index.html"));
+assets.set("/invite", assets.get("/index.html"));
 const ttl = 60 * 60 * 1000;
 const port = Number(process.env.PORT || 8787);
 

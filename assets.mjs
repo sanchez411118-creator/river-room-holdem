@@ -1,6 +1,9 @@
 // Both the local HTTP server and the hosted Worker serve the same public game files.
 export const assetTypes = {
   "index.html": "text/html; charset=utf-8",
+  ".well-known/assetlinks.json": "application/json; charset=utf-8",
+  "journal.mjs": "text/javascript; charset=utf-8",
+  "journal.css": "text/css; charset=utf-8",
   "sw.js": "text/javascript; charset=utf-8",
   "room.css": "text/css; charset=utf-8",
   "motion.css": "text/css; charset=utf-8",

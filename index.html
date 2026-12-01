@@ -1,28 +1,30 @@
 <!doctype html>
-<html lang="en" data-skin="sakura">
+<html lang="zh-CN" data-skin="sakura">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Play a no-limit Hold’em tournament with 2 to 10 seats. Train against bots or invite friends to a private table.">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="与朋友或人机同桌，进行 2 至 10 人无限注德州扑克锦标赛。">
   <meta name="theme-color" content="#0c1617">
-  <title>River Room — Texas Hold’em</title>
+  <title>River Room · 德州扑克</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60'%3E%3Crect width='60' height='60' rx='13' fill='%23141c15'/%3E%3Ctext x='30' y='43' text-anchor='middle' font-size='42' fill='%23e1b873'%3E%E2%99%A0%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="./room.css">
-  <link rel="stylesheet" href="./motion.css?v=roster2">
-  <link rel="stylesheet" href="./skins.css?v=roster2">
-  <script type="module" src="./room.mjs?v=roster2"></script>
+  <link rel="stylesheet" href="./journal.css">
+  <link rel="stylesheet" href="./motion.css?v=table4">
+  <link rel="stylesheet" href="./skins.css?v=table4">
+  <script type="module" src="./room.mjs?v=table4"></script>
 </head>
 <body>
   <header class="site-header">
     <div class="header-inner">
-      <a class="brand" href="./" aria-label="River Room home">
+      <a class="brand" href="./" aria-label="River Room 首页">
         <span class="brand-icon" aria-hidden="true"><span>♠</span></span>
         <span>River <em>Room</em></span>
       </a>
       <div class="header-actions">
-        <button class="quiet" id="rules-btn" type="button" aria-label="How to play – Rules"><span class="full-label">How to play</span><span class="short-label">Rules</span></button>
-        <button class="quiet" id="reset-btn" type="button" aria-label="Set up training"><span class="full-label">Training setup</span><span class="short-label">Training</span></button>
-        <button class="outline online-button" id="online-btn" type="button" aria-label="Play with friends"><span class="invite-icon" aria-hidden="true"></span><span class="full-label">Play with friends</span><span class="short-label">Friends</span></button>
+        <button class="quiet" id="rules-btn" type="button" aria-label="查看规则"><span class="full-label">游戏规则</span><span class="short-label">规则</span></button>
+        <button class="quiet" id="review-btn" type="button" aria-label="查看牌局复盘"><span class="full-label">牌局复盘</span><span class="short-label">复盘</span></button>
+        <button class="quiet" id="reset-btn" type="button" aria-label="训练设置"><span class="full-label">训练设置</span><span class="short-label">训练</span></button>
+        <button class="outline online-button" id="online-btn" type="button" aria-label="好友约局"><span class="invite-icon" aria-hidden="true"></span><span class="full-label">好友约局</span><span class="short-label">好友</span></button>
       </div>
     </div>
   </header>
@@ -30,104 +32,130 @@
   <main class="main">
     <section class="heading" aria-labelledby="page-title">
       <div>
-        <p class="eyebrow">NO-LIMIT POKER</p>
-        <h1 id="page-title">Texas <em>Hold’em</em></h1>
+        <p class="eyebrow" id="table-mode">人机训练 · 无限注</p>
+        <h1 id="page-title">德州<em>扑克</em></h1>
       </div>
-      <div class="blinds">
+      <button class="blinds" id="table-info" type="button" aria-label="查看桌况与行动记录" aria-haspopup="dialog">
         <span class="blind-chips" aria-hidden="true"><i></i><i></i></span>
-        <span id="table-level">LEVEL 1 · BLINDS</span><strong id="table-blinds">10 / 20</strong>
-      </div>
+        <span id="table-level">1 级盲注</span><strong id="table-blinds">10 / 20</strong>
+      </button>
     </section>
 
     <div class="room-bar" id="room-bar" hidden>
-      <div><strong>Room <span id="room-code"></span></strong><span id="room-players"></span></div>
-      <div><span id="room-timer"></span><button class="outline" type="button" id="copy-room">Copy invite</button></div>
+      <div><strong>房间 <span id="room-code"></span></strong><span id="room-players"></span></div>
+      <div><span id="room-timer"></span><button class="outline" type="button" id="copy-room">分享邀请</button></div>
     </div>
 
     <div class="game-layout">
-      <button class="host-card" id="skins-button" type="button" aria-haspopup="dialog" aria-controls="skins-dialog" aria-label="Open table skins">
+      <button class="host-card" id="skins-button" type="button" aria-haspopup="dialog" aria-controls="skins-dialog" aria-label="选择牌桌角色">
         <span class="host-portrait" aria-hidden="true"></span>
         <span class="host-caption">
-          <span class="host-kicker">Table host</span>
+          <span class="host-kicker">角色装扮</span>
           <strong id="host-name" lang="zh-CN">可琳·威克斯</strong>
           <span class="host-subtitle"><span id="host-english">Corin</span><span aria-hidden="true"> · </span><span id="host-title" lang="zh-CN">维多利亚家政</span></span>
         </span>
-        <span class="host-change"><span lang="zh">装扮</span> / Skins</span>
+        <span class="host-change">换装</span>
       </button>
-      <section class="game" aria-label="Poker game">
+      <section class="game" aria-label="德州牌局">
         <div class="table-shell">
-          <div class="table" aria-label="Poker table">
+          <div class="table" aria-label="牌桌">
             <div class="felt" aria-hidden="true"></div>
             <div class="cloth-ink" aria-hidden="true"><i></i><i></i></div>
             <div class="table-emblem" aria-hidden="true"><i></i></div>
             <div class="deck" id="deal-deck" aria-hidden="true"><div class="deck-face"></div></div>
             <div class="board-area">
-              <div class="street" id="street">PREFLOP</div>
-              <div class="board" id="board" aria-label="Community cards"></div>
-              <div class="pot"><span class="chip" aria-hidden="true"></span><span>POT</span><strong id="pot">0</strong></div>
+              <div class="street" id="street">翻牌前</div>
+              <div class="board" id="board" aria-label="公共牌"></div>
+              <div class="pot"><span class="chip" aria-hidden="true"></span><span>底池</span><strong id="pot">0</strong></div>
             </div>
             <div id="seats"></div>
           </div>
         </div>
         <div class="actionbar">
           <div class="action-head">
-            <div id="turn" role="status"><span class="turn-dot" aria-hidden="true"></span><span id="status">Preparing the table</span></div>
-            <span id="hand-rank"></span>
+            <div id="turn" role="status"><span class="turn-dot" aria-hidden="true"></span><span id="status">正在准备牌桌</span></div>
+            <span id="hand-rank"></span><span id="action-clock" aria-label="行动倒计时"></span>
           </div>
+          <div id="action-context" class="action-context"></div>
+          <div id="match-summary" hidden></div>
+          <div id="settlement" class="settlement" hidden></div>
           <div class="moves" id="moves" hidden>
-            <button type="button" class="fold" id="fold" aria-keyshortcuts="F1" title="Fold (F1)">Fold</button>
-            <button type="button" class="call" id="call" aria-keyshortcuts="F2" title="Check or call (F2)">Check</button>
-            <button type="button" class="primary" id="raise" aria-keyshortcuts="F3" title="Bet or raise (F3)">Raise</button>
-            <button type="button" class="outline shove" id="all-in" aria-keyshortcuts="F4" title="All in (F4)">All in</button>
+            <button type="button" class="fold" id="fold" aria-keyshortcuts="F1" title="弃牌（F1）">弃牌</button>
+            <button type="button" class="call" id="call" aria-keyshortcuts="F2" title="过牌或跟注（F2）">过牌</button>
+            <button type="button" class="primary" id="raise" aria-keyshortcuts="F3" title="打开下注面板（F3）">加注</button>
           </div>
-          <div class="sizing" id="sizing" hidden>
-            <div class="bet-presets" role="group" aria-label="Choose bet size">
-              <button type="button" class="outline" id="min">Min</button>
-              <button type="button" class="outline" data-pot="0.33" aria-label="One third of the pot">⅓</button>
-              <button type="button" class="outline" data-pot="0.5" aria-label="Half the pot">½</button>
-              <button type="button" class="outline" data-pot="1" aria-label="Full pot">Pot</button>
-            </div>
-            <label class="range-label"><span class="sr-only">Total bet or raise</span><input id="amount" type="range" step="1"></label>
-            <label class="bet-entry"><span class="sr-only">Exact bet or raise total</span><input id="bet-total" type="number" step="1" inputmode="numeric"></label>
+          <div class="pre-actions" id="pre-actions" role="group" aria-label="预选下一步" hidden>
+            <span>预选</span>
+            <button class="outline" type="button" data-pre="check" aria-pressed="false">可过则过</button>
+            <button class="outline" type="button" data-pre="check-fold" aria-pressed="false">过牌或弃牌</button>
           </div>
-          <div class="pre-actions" id="pre-actions" role="group" aria-label="Choose an action for your next turn" hidden>
-            <span>Next action</span>
-            <button class="outline" type="button" data-pre="check" aria-pressed="false">Check if free</button>
-            <button class="outline" type="button" data-pre="check-fold" aria-pressed="false">Check / fold</button>
-          </div>
-          <button type="button" class="primary next" id="next" hidden>Deal next hand</button>
+          <button type="button" class="primary next" id="next" hidden>立即发下一手</button>
         </div>
       </section>
 
-      <aside class="sidebar" aria-label="Table information">
+      <aside class="sidebar" aria-label="牌桌信息">
         <section class="panel session">
-          <div class="panel-title"><h2>Your session</h2><span class="play-money">PLAY MONEY</span></div>
+          <div class="panel-title"><h2>本场战绩</h2><span class="play-money">虚拟筹码</span></div>
           <dl class="stats">
-            <div><dt>Chip stack</dt><dd id="stack">1,000</dd></div>
-            <div><dt>Net chips</dt><dd id="net">0</dd></div>
+            <div><dt>剩余筹码</dt><dd id="stack">1,000</dd></div>
+            <div><dt>净赢筹码</dt><dd id="net">0</dd></div>
           </dl>
-          <div class="session-foot"><span id="hand-number">Hand 01</span><span id="deck-source">Shuffling deck</span></div>
+          <div class="session-foot"><span id="hand-number">第 01 手</span><span id="deck-source">洗牌中</span></div>
           <div class="session-foot tournament-status"><span id="players-left"></span><span id="next-level"></span></div>
           <div id="table-countdown" class="clock-label"></div>
         </section>
 
         <section class="panel history">
-          <div class="panel-title"><h2>Hand history</h2><span id="history-number">01</span></div>
-          <ol id="history" aria-label="Actions in the current hand"></ol>
+          <div class="panel-title"><h2>本手记录</h2><span id="history-number">01</span></div>
+          <ol id="history" aria-label="本手牌局记录"></ol>
         </section>
-        <div class="seat-key" aria-label="Seat abbreviations">
-          <span><b>D</b> Dealer</span><span><b>SB</b> Small blind</span><span><b>BB</b> Big blind</span>
+        <div class="seat-key" aria-label="位置说明">
+          <span><b>D</b> 庄位</span><span><b>SB</b> 小盲</span><span><b>BB</b> 大盲</span>
         </div>
       </aside>
     </div>
   </main>
 
+  <dialog id="winning-dialog" aria-labelledby="winning-title">
+    <div class="dialog-heading"><h2 id="winning-title">获胜的五张牌</h2><button class="outline" type="button" id="winning-close" aria-label="关闭摊牌结果">×</button></div>
+    <div id="winning-hands"></div>
+  </dialog>
+  <dialog id="info-dialog" aria-labelledby="info-title">
+    <div class="dialog-heading"><h2 id="info-title">桌况与记录</h2><button type="button" class="outline" id="info-close" aria-label="关闭桌况">×</button></div>
+    <div id="info-panels"></div>
+  </dialog>
+  <dialog id="bet-dialog" aria-labelledby="bet-title">
+    <div class="dialog-content">
+      <div class="dialog-heading"><h2 id="bet-title">加注到</h2><button type="button" class="outline" id="bet-close" aria-label="关闭下注面板">×</button></div>
+      <p id="bet-summary"></p>
+          <div class="sizing" id="sizing">
+            <div class="bet-presets" role="group" aria-label="快捷下注额度">
+              <button type="button" class="outline" id="min">最小</button>
+              <button type="button" class="outline" data-pot="0.33" aria-label="三分之一底池">⅓</button>
+              <button type="button" class="outline" data-pot="0.5" aria-label="半个底池">½</button>
+              <button type="button" class="outline" data-pot="1" aria-label="整个底池">一池</button>
+            </div>
+            <label class="range-label"><span class="sr-only">本轮下注总额</span><input id="amount" type="range" step="1"></label>
+            <label class="bet-entry"><span class="sr-only">输入本轮下注总额</span><input id="bet-total" type="number" step="1" inputmode="numeric"></label>
+          </div>
+      <div class="bet-confirm-row">
+            <button type="button" class="outline shove" id="all-in" aria-keyshortcuts="F4" title="全下（F4）">全下</button>
+        <button type="button" class="primary" id="bet-confirm">确认加注</button>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="shove-dialog" aria-labelledby="shove-title">
+    <div class="dialog-content">
+      <h2 id="shove-title">确认全下？</h2><p id="shove-summary"></p>
+      <div class="dialog-actions"><button class="outline" type="button" id="shove-cancel" autofocus>返回</button><button class="primary" type="button" id="shove-confirm">确认全下</button></div>
+    </div>
+  </dialog>
   <dialog id="skins-dialog" aria-labelledby="skins-title">
     <div class="collection-header">
       <h2 id="skins-title" lang="zh-CN"><span>绝区零</span> <em>角色装扮</em></h2>
-      <button type="button" class="outline" id="skins-close" aria-label="Close table skins">×</button>
+      <button type="button" class="outline" id="skins-close" aria-label="关闭装扮">×</button>
     </div>
-    <div class="skin-gallery" role="group" aria-label="Choose a table skin">
+    <div class="skin-gallery" role="group" aria-label="选择角色">
       <button type="button" class="skin-option" data-equip="sakura" data-original="https://fastcdn.hoyoverse.com/content-v2/nap/102477/b2fb8efc534c5eaa2206ccfee19971f9_587151823061469836.png" aria-pressed="true">
         <span class="look-art" aria-hidden="true"></span><span class="skin-check" aria-hidden="true"></span>
         <span class="look-info"><strong class="look-name" lang="zh-CN">可琳·威克斯</strong><span class="look-sub"><span class="look-english">Corin</span> · <span lang="zh-CN">维多利亚家政</span></span></span>
@@ -161,6 +189,8 @@
     </div>
     <div class="collection-footer">
       <div class="art-links" lang="zh-CN">
+        <label class="motion-choice"><input type="checkbox" id="light-motion"> 精简动画</label>
+        <label class="motion-choice"><input type="checkbox" id="effect-sound"> 牌桌音效</label>
         <a class="art-source" data-art-for="sakura" href="https://fastcdn.hoyoverse.com/content-v2/nap/102477/b2fb8efc534c5eaa2206ccfee19971f9_587151823061469836.png" target="_blank" rel="noopener">可琳 · 看官方全身原画</a>
         <a class="art-credits" href="./art/CREDITS.txt" target="_blank" rel="noopener">美术署名</a>
         <small>HoYoverse / miHoYo · 非官方同人牌桌</small>
@@ -168,57 +198,70 @@
       <button class="primary" id="skins-done" type="button" lang="zh-CN">返回牌桌</button>
     </div>
   </dialog>
+  <dialog id="review-dialog" aria-labelledby="review-title">
+    <div class="dialog-content review-body">
+      <div class="dialog-heading"><h2 id="review-title">牌局复盘</h2><button type="button" class="outline" id="review-close" aria-label="关闭复盘">×</button></div>
+      <div class="room-tabs review-tabs" role="group" aria-label="选择复盘内容">
+        <button type="button" class="outline" data-review="hands">最近牌局</button>
+        <button type="button" class="outline" data-review="practice">重打决策</button>
+        <button type="button" class="outline" data-review="challenge">每周挑战</button>
+      </div>
+      <div id="review-pane" aria-live="polite"></div>
+    </div>
+  </dialog>
   <dialog id="rules">
     <form method="dialog" class="dialog-content">
-      <div class="dialog-heading"><h2>How to play</h2><button class="outline" value="close" aria-label="Close rules">×</button></div>
-      <p>Everyone starts with the same stack. The blinds double as the tournament progresses. Win all the chips to take the table.</p>
-      <p>You receive two private cards. Bet before the flop, after the three-card flop, on the turn and on the river. At showdown, the best five of your seven cards win. If everyone else folds, you win immediately.</p>
+      <div class="dialog-heading"><h2>游戏规则</h2><button class="outline" value="close" aria-label="关闭规则">×</button></div>
+      <section id="tutorial" aria-label="三步互动教学"><button type="button" class="primary" id="tour-start">试玩三道牌桌小题</button><div id="tour-panel" hidden></div></section>
+      <p>每人持相同筹码入座。按赛程逐级升盲，赢得全部筹码即获得冠军。</p>
+      <p>你有两张底牌。翻牌前、翻牌、转牌、河牌各有一轮下注。摊牌时，从两张底牌和五张公共牌中选出最强的五张。其余玩家都弃牌时，你直接赢得底池。</p>
       <ul class="rules-list">
-        <li><strong>Fold</strong> gives up your hand.</li>
-        <li><strong>Check</strong> passes the action when you have nothing to call.</li>
-        <li><strong>Call</strong> matches the current bet up to your available chips.</li>
-        <li><strong>Bet or raise</strong> sets your total for this betting round. Enter an amount, use the slider or choose a fraction of the pot.</li>
-        <li><strong>All-in</strong> commits your remaining chips. A shorter stack can win only the pots it contributed to. Tied hands split their pot.</li>
+        <li><strong>弃牌</strong> 放弃这手牌。</li>
+        <li><strong>过牌</strong> 无人下注时，把行动交给下一位。</li>
+        <li><strong>跟注</strong> 补足当前差额，最多投入你剩余的筹码。</li>
+        <li><strong>下注或加注</strong> 输入本轮要加到的总额，也可以选底池比例或拖动滑杆。</li>
+        <li><strong>全下</strong> 投入剩余全部筹码。你只能赢得自己参与的底池，平手则平分该池。</li>
       </ul>
-      <p><strong>Hand rankings, strongest first</strong></p>
+      <p><strong>牌型由强到弱</strong></p>
       <ol class="rank-list">
-        <li>Straight flush</li><li>Four of a kind</li><li>Full house</li><li>Flush</li><li>Straight</li>
-        <li>Three of a kind</li><li>Two pair</li><li>One pair</li><li>High card</li>
+        <li>同花顺</li><li>四条</li><li>葫芦</li><li>同花</li><li>顺子</li>
+        <li>三条</li><li>两对</li><li>一对</li><li>高牌</li>
       </ol>
-      <p class="dialog-note">On your turn, F1 folds, F2 checks or calls, F3 bets or raises, and F4 goes all-in. When your clock expires you check if possible, otherwise fold.</p>
+      <p class="dialog-note">键盘快捷键：F1 弃牌，F2 过牌或跟注，F3 打开加注面板，F4 查看全下确认。行动超时后，能过牌则过牌，否则弃牌。</p>
     </form>
   </dialog>
   <template id="tournament-fields">
     <div class="tournament-fields">
-      <label class="field">Pace<select data-field="preset"></select></label>
-      <label class="field">Seats<select data-field="seats"></select></label>
+      <label class="field">赛制<select data-field="preset"></select></label>
+      <label class="field">桌位<select data-field="seats"></select></label>
     </div>
     <p class="structure-summary" data-field="summary" aria-live="polite"></p>
   </template>
   <dialog id="reset-dialog" aria-labelledby="training-title">
     <form method="dialog" class="dialog-content">
-      <h2 id="training-title">Training tournament</h2>
-      <p>Start a fresh table against computer opponents.</p>
+      <h2 id="training-title">训练设置</h2>
+      <p>选择桌位、盲注节奏和对手水平。</p>
       <div id="solo-settings"></div>
-      <div class="dialog-actions"><button class="outline" value="cancel" autofocus>Keep playing</button><button class="primary" value="reset">Start training</button></div>
+      <label class="field">对手水平<select id="solo-difficulty"><option value="easy">入门</option><option value="standard" selected>标准</option><option value="expert">进阶</option></select></label>
+      <div class="dialog-actions"><button class="outline" value="cancel" autofocus>返回牌桌</button><button class="primary" value="reset">开始新训练</button></div>
     </form>
   </dialog>
   <dialog id="room-dialog">
     <form class="dialog-content" id="room-form">
-      <div class="dialog-heading"><h2>Play with friends</h2><button class="outline" type="button" id="room-close" aria-label="Close room setup">×</button></div>
-      <div class="room-tabs" role="group" aria-label="Room setup">
-        <button class="outline" type="button" id="create-mode" aria-pressed="true">Create room</button>
-        <button class="outline" type="button" id="join-mode" aria-pressed="false">Join room</button>
+      <div class="dialog-heading"><h2>好友约局</h2><button class="outline" type="button" id="room-close" aria-label="关闭好友约局">×</button></div>
+      <div class="room-tabs" role="group" aria-label="房间设置">
+        <button class="outline" type="button" id="create-mode" aria-pressed="true">创建房间</button>
+        <button class="outline" type="button" id="join-mode" aria-pressed="false">加入房间</button>
       </div>
-      <label class="field">Display name<input id="room-name" required maxlength="18" autocomplete="nickname" placeholder="Your name"></label>
-      <label class="field" id="code-field" hidden>Invite code<input id="room-input" minlength="8" maxlength="8" autocomplete="off" spellcheck="false" placeholder="8-character code"></label>
+      <label class="field">昵称<input id="room-name" required maxlength="18" autocomplete="nickname" placeholder="你的昵称"></label>
+      <label class="field" id="code-field" hidden>房间码<input id="room-input" minlength="8" maxlength="8" autocomplete="off" spellcheck="false" placeholder="8 位房间码"></label>
       <div id="room-options">
         <div id="room-settings"></div>
-        <label class="fill-seats"><input type="checkbox" id="room-fill" checked> Fill empty seats with bots</label>
+        <label class="fill-seats"><input type="checkbox" id="room-fill" checked> 用人机补齐空位</label>
       </div>
-      <p class="dialog-note" id="room-note" hidden>The host keeps this tab open while friends play.</p>
+      <p class="dialog-note" id="room-note" hidden>直连房间需要房主保持在线。</p>
       <p id="room-error" role="status"></p>
-      <button class="primary next" id="room-submit" type="submit">Create room</button>
+      <button class="primary next" id="room-submit" type="submit">创建房间</button>
     </form>
   </dialog>
   <script>

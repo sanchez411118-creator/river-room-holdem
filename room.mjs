@@ -1,16 +1,20 @@
 import { Table, bestHand, botMove, loadDeck } from "./poker.mjs";
-import { closeDirectRoom, directRooms, roomRequest, validRoomCode } from "./online.mjs";
+import { admissionKey, clearAdmission, closeDirectRoom, isLegacyRoom, lastRoom, leaveSeat,
+  publicInviteURL, rememberSeat, roomRequest, savedSeat, validRoomCode } from "./online.mjs";
 import { createTableMotion } from "./motion.mjs";
-import { initializeSkins } from "./skins.mjs?v=roster2";
+import { initializeSkins, zhHandRank, zhHistory, streetLabel } from "./skins.mjs";
 import { PACES, tableSetup } from "./setup.mjs";
+import { initializeJournal, restoreTraining, saveTraining } from "./journal.mjs";
 
 initializeSkins();
+const journal = initializeJournal();
 
 const byId = id => document.getElementById(id);
 const numbers = new Intl.NumberFormat("en-US");
 const number = amount => numbers.format(amount);
 const suits = { s: ["♠", "spades"], h: ["♥", "hearts"], d: ["♦", "diamonds"], c: ["♣", "clubs"] };
-const ranks = { T: "10", J: "Jack", Q: "Queen", K: "King", A: "Ace" };
+const ranks = { T: "10" };
+const suitNames = { s: "黑桃", h: "红心", d: "方块", c: "梅花" };
 const board = byId("board");
 const seats = byId("seats");
 const history = byId("history");
@@ -25,6 +29,8 @@ let training = tableSetup();
 function trainingTable() {
   const game = new Table(training);
   game.pace = training;
+  game.journalId = crypto.randomUUID();
+  game.botDifficulty = byId("solo-difficulty").value;
   return game;
 }
 let table = trainingTable();
@@ -38,7 +44,19 @@ let joining = false;
 const motion = createTableMotion(document.querySelector(".table"), resetAmount => render(resetAmount));
 
 const heroIndex = () => connection ? table.you : 0;
-const seatLabel = (seat, index) => index === heroIndex() ? "You" : seat.name;
+const skinIds = ["sakura", "moon", "ember", "ellen", "miyabi", "qingyi"];
+const botNames = { "Open seat": "空位", Maya: "玛雅", Atlas: "阿特拉斯", Jules: "朱尔", Ivy: "艾薇", Nico: "尼可", Ada: "艾达", Sol: "索尔", Remy: "雷米", Kai: "凯" };
+const seatLabel = (seat, index) => index === heroIndex() ? "你" : (!connection || !seat.human) && botNames[seat.name] || seat.name;
+function seatSkin(seat, index) {
+  if (index === heroIndex()) return document.documentElement.dataset.skin;
+  return skinIds.includes(seat.skin) ? seat.skin : skinIds[index % skinIds.length];
+}
+const seatAction = last => ({ Fold: "弃牌", Call: "跟注", Check: "过牌", Bet: "下注", Raise: "加注",
+  "All in": "全下", "Small blind": "小盲", "Big blind": "大盲" }[last] || last || "");
+document.addEventListener("characterchange", () => {
+  const portrait = seats.querySelector(".hero .seat-portrait");
+  if (portrait) portrait.dataset.skin = document.documentElement.dataset.skin;
+});
 
 function element(tag, className, label) {
   const node = document.createElement(tag);
@@ -58,7 +76,7 @@ function card(code) {
   } else {
     const [rank, suit] = code;
     node.setAttribute("role", "img");
-    node.setAttribute("aria-label", `${ranks[rank] || rank} of ${suits[suit][1]}`);
+    node.setAttribute("aria-label", `${suitNames[suit]} ${ranks[rank] || rank}`);
     node.classList.toggle("red", suit === "h" || suit === "d");
     node.append(element("span", "rank", rank === "T" ? "10" : rank), element("span", "suit", suits[suit][0]));
     for (const part of node.children) part.setAttribute("aria-hidden", "true");
@@ -81,14 +99,17 @@ function renderSeat(seat, index) {
   const plate = element("div", "nameplate");
   const name = element("span", "seat-name", seatLabel(seat, index));
   name.title = seat.name;
-  plate.append(name, element("span", "seat-stack", number(seat.stack)));
+  const portrait = element("span", "seat-portrait");
+  portrait.dataset.skin = seatSkin(seat, index);
+  portrait.setAttribute("aria-hidden", "true");
+  plate.append(portrait, name, element("span", "seat-stack", number(seat.stack)));
   const positions = [];
   if (table.dealer === index) positions.push("D");
   if (table.small === index) positions.push("SB");
   if (table.big === index) positions.push("BB");
   if (positions.length) plate.append(element("span", "seat-badge", positions.join("/")));
   node.append(cards, plate);
-  const note = won ? `+${number(won)}` : seat.folded && seat.cards.length === 0 ? "Out" : seat.last;
+  const note = won ? `+${number(won)}` : seat.folded && seat.cards.length === 0 ? "出局" : seatAction(seat.last);
   if (note && (won || !table.ended)) {
     const paid = !table.ended && seat.round && !seat.folded;
     node.append(element("span", "seat-note", paid ? `${note} ${number(seat.round)}` : note));
@@ -122,15 +143,58 @@ function renderSeats(viewer) {
 function resultText() {
   if ((!connection && table.matchOver) || table.finished) {
     const champion = table.champion >= 0 ? table.champion : table.seats.findIndex(seat => seat.stack > 0);
-    return champion === heroIndex() ? "You won the tournament" : `${table.seats[champion]?.name || "The winner"} won the tournament`;
+    return champion === heroIndex() ? "你获得了冠军！" : `${table.seats[champion] ? seatLabel(table.seats[champion], champion) : "胜者"} 获得冠军`;
   }
-  const winners = table.seats.filter((_, index) => table.result.payouts[index]);
-  if (winners.length > 1) return "Pot shared";
-  const winner = winners[0];
-  if (!winner) return "Hand complete";
-  const pot = table.result.payouts[table.seats.indexOf(winner)];
-  const isHero = winner === table.seats[heroIndex()];
-  return `${isHero ? "You win" : `${winner.name} wins`} ${number(pot)}`;
+  const winners = table.seats.flatMap((_, index) =>
+    table.result.payouts[index] > 0 ? [index] : []);
+  if (winners.length !== 1) {
+    return table.result.pots?.length === 1 && table.result.pots[0].shares.length > 1 ? "平分底池" : "各底池分别结算";
+  }
+  const i = winners[0];
+  return `${seatLabel(table.seats[i], i)}赢得 ${number(table.result.payouts[i])}`;
+}
+
+function renderSettlement(show) {
+  const box = byId("settlement");
+  box.hidden = !show || !table.result;
+  if (box.hidden) return;
+  const items = [];
+  for (const [i, pot] of (table.result.pots || []).entries()) {
+    const players = pot.shares.map(share => `${seatLabel(table.seats[share.seat], share.seat)} +${number(share.amount)}`);
+    items.push(`${i ? "边池 " + i : "主池"} · ${players.join(" / ")}`);
+  }
+  table.result.refunds?.forEach((chips, index) => {
+    if (chips) items.push(`退回 · ${seatLabel(table.seats[index], index)} +${number(chips)}`);
+  });
+  box.replaceChildren(...items.map(item => element("div", "settlement-item", item)));
+  box.hidden = !items.length;
+  if (!table.result.showdown) return;
+  const winners = table.seats.flatMap((seat, index) =>
+    table.result.payouts[index] > 0 && !seat.folded && seat.cards.length === 2 && !seat.cards.includes("back") ? [index] : []);
+  const hands = winners.map(index => ({ index, rank: bestHand([...table.board, ...table.seats[index].cards]) })).filter(hand => hand.rank);
+  if (!hands.length) return;
+  if (hands.length === 1) {
+    const { index, rank } = hands[0];
+    for (const [i, code] of table.board.entries()) if (rank.cards.includes(code)) board.children[i]?.classList.add("winning-card");
+    const hole = seats.querySelector(`[data-seat="${index}"] .private-cards`);
+    for (const [i, code] of table.seats[index].cards.entries()) if (rank.cards.includes(code)) hole?.children[i]?.classList.add("winning-card");
+  }
+  const showHands = element("button", "showdown-link", "查看获胜五张牌");
+  showHands.type = "button";
+  showHands.addEventListener("click", () => {
+    const list = byId("winning-hands");
+    list.replaceChildren();
+    for (const { index, rank } of hands) {
+      const row = element("div", "winning-row");
+      row.append(element("strong", "", `${seatLabel(table.seats[index], index)} · ${zhHandRank(rank.name)}`));
+      const cards = element("div", "winning-cards");
+      for (const code of rank.cards) cards.append(card(code));
+      row.append(cards);
+      list.append(row);
+    }
+    byId("winning-dialog").showModal();
+  });
+  box.prepend(showHands);
 }
 
 function setupFields(prefix) {
@@ -139,13 +203,13 @@ function setupFields(prefix) {
   for (const field of target.querySelectorAll("[data-field]")) field.id = prefix + "-" + field.dataset.field;
   const preset = byId(prefix + "-preset");
   const seats = byId(prefix + "-seats");
-  for (const [value, pace] of Object.entries(PACES)) preset.add(new Option(pace.label, value));
+  for (const [value, pace] of Object.entries(PACES)) preset.add(new Option(({ normal: "标准", relaxed: "休闲", fast: "快速", ranking: "排位节奏", wecup: "杯赛节奏" })[value] || pace.label, value));
   for (let count = 2; count <= 10; count++) seats.add(new Option(String(count), String(count)));
   seats.value = "10";
   const read = () => tableSetup(preset.value, Number(seats.value));
   const refresh = () => {
     const p = read();
-    byId(prefix + "-summary").textContent = `${number(p.startingStack)} chips each · ${p.smallBlind}/${p.smallBlind * 2} blinds · double every ${p.handsPerLevel} hands · ${p.turnSeconds}s per turn`;
+    byId(prefix + "-summary").textContent = `每人 ${number(p.startingStack)} 筹码 · 盲注 ${p.smallBlind}/${p.smallBlind * 2} · 每 ${p.handsPerLevel} 手升盲 · 行动 ${p.turnSeconds} 秒`;
   };
   preset.addEventListener("change", refresh);
   refresh();
@@ -184,9 +248,11 @@ function updateRaise(fromEditor = false) {
   if (!fromEditor) exactBet.value = amount.value;
   const total = exactBet.valueAsNumber;
   const valid = Number.isSafeInteger(total) && total >= rule.min && total <= rule.max;
-  raise.disabled = !valid;
-  raise.textContent = !valid ? (table.price ? "Raise to…" : "Bet…") : total === rule.max ? `All in · ${number(total)}`
-    : `${table.price ? "Raise to" : "Bet"} ${number(total)}`;
+  const submit = byId("bet-confirm");
+  submit.disabled = !valid;
+  submit.textContent = !valid ? "请输入有效金额" : total === rule.max ? "查看全下确认" : `确认${table.price ? "加注到" : "下注"} ${number(total)}`;
+  const committed = table.seats[heroIndex()].round;
+  byId("bet-summary").textContent = valid ? `本轮已投入 ${number(committed)}，本次再投入 ${number(total - committed)}。` : `请输入 ${number(rule.min)} 至 ${number(rule.max)} 之间的整数。`;
   if (!valid) return;
   amount.value = total;
   amount.setAttribute("aria-valuetext", `${number(total)} chips`);
@@ -227,7 +293,7 @@ function render(resetAmount = true) {
   const phase = motion.phase;
   const yours = actor === index && !loading && !moving && !presenting;
   const rule = yours ? legal() : null;
-  byId("street").textContent = lobby ? "ROOM LOBBY" : (phase?.street || table.street).toUpperCase();
+  byId("street").textContent = lobby ? "等待入座" : streetLabel(phase?.street || table.street);
   const awaitingAward = Boolean(table.result && presenting && !phase?.award);
   if (awaitingAward) {
     for (const seat of seats.children) {
@@ -239,15 +305,17 @@ function render(resetAmount = true) {
     }
   }
   byId("pot").textContent = number(table.pot);
+  document.querySelector(".main").classList.toggle("has-room", Boolean(connection));
+  byId("table-mode").textContent = (connection ? "好友房" : "人机训练") + " · 第 " + Math.max(1, table.hand) + " 手";
   const level = table.blindLevel || 1;
   const bb = table.blind || 20;
   byId("table-blinds").textContent = `${number(bb / 2)} / ${number(bb)}`;
-  byId("table-level").textContent = `LEVEL ${level} · BLINDS`;
+  byId("table-level").textContent = `第 ${level} 级盲注`;
   const remaining = table.playersRemaining ?? table.seats.filter(s => s.stack || !table.ended && s.cards.length).length;
-  byId("players-left").textContent = lobby ? `${table.pace?.label || "Private"} table` : `${remaining} of ${table.seats.length} in play`;
+  byId("players-left").textContent = lobby ? "好友牌桌" : `场上 ${remaining} / ${table.seats.length} 人`;
   const interval = table.settings?.handsPerLevel;
   const levelAt = level * interval + 1;
-  byId("next-level").textContent = interval && !table.matchOver && !table.finished ? `Next level · hand ${levelAt}` : "";
+  byId("next-level").textContent = interval && !table.matchOver && !table.finished ? `第 ${levelAt} 手升盲` : "";
   const balance = awaitingAward ? motion.unpaidStack(table, index) : hero.stack;
   byId("stack").textContent = number(balance);
   const net = balance + (table.ended && !awaitingAward ? 0 : hero.committed) - (table.settings?.startingStack ?? 1000);
@@ -255,71 +323,110 @@ function render(resetAmount = true) {
   netNode.textContent = net > 0 ? `+${number(net)}` : number(net);
   netNode.className = net > 0 ? "gain" : net < 0 ? "loss" : "";
   const current = String(Math.max(1, table.hand)).padStart(2, "0");
-  byId("hand-number").textContent = `Hand ${current}`;
+  byId("hand-number").textContent = `第 ${current} 手`;
   byId("history-number").textContent = current;
-  byId("deck-source").textContent = connection ? "Online room"
-    : loading ? "Shuffling deck" : table.source === "api" ? "API deck" : "Local shuffle";
-  history.replaceChildren(...visibleHistory(phase, awaitingAward).map(line => element("li", line.startsWith("—") ? "phase" : "", line)));
+  byId("deck-source").textContent = connection ? "好友房"
+    : loading ? "洗牌中" : table.source === "api" ? "在线洗牌" : "本机洗牌";
+  const seatPairs = table.seats.map((seat, i) => [seat.name, seatLabel(seat, i)]);
+  history.replaceChildren(...visibleHistory(phase, awaitingAward).map(line => element("li", line.startsWith("—") ? "phase" : "", zhHistory(line, seatPairs))));
 
-  const message = lobby ? (table.isHost ? table.canStart ? "Invite friends or start the tournament" : "Invite a second player to start" : "Waiting for the host to start")
-    : moving ? "Sending move…" : loading ? "Dealing a hand…" : phase ? phase.message : yours ? "Your move"
-    : actor >= 0 ? `${table.seats[actor].name} is thinking…` : table.result ? resultText() : "Ready to deal";
+  const message = lobby ? (table.isHost ? table.canStart ? (table.rematchWaiting ? "已确认的玩家可先开局" : "可以开局，也可以继续邀请") : table.rematchWaiting ? `等待 ${table.rematchWaiting} 人确认` : "再邀一位朋友即可开局" : table.canReady ? "确认入座，准备再开一局" : "等待房主开局")
+    : moving ? "正在提交…" : loading ? "正在洗牌…" : phase ? phase.message : yours ? "轮到你"
+    : actor >= 0 ? `${seatLabel(table.seats[actor], actor)} 思考中…` : table.result ? resultText() : "准备发牌";
   if (status.textContent !== message) status.textContent = message;
   byId("turn").classList.toggle("yours", yours);
   const rank = hero.cards.length && !hero.folded ? bestHand([...hero.cards, ...table.board]) : null;
-  byId("hand-rank").textContent = presenting ? "" : rank?.name || "";
+  byId("hand-rank").textContent = presenting ? "" : zhHandRank(rank?.name);
+  byId("action-context").textContent = yours ? (rule.toCall ? `需跟注 ${number(rule.call)} · 跟注后底池 ${number(table.pot + rule.call)}` : `无需跟注 · 剩余 ${number(hero.stack)}`) : "";
+  renderSettlement(!presenting && table.ended);
+  const matchBox = byId("match-summary");
+  matchBox.hidden = presenting || !(table.matchOver || table.finished);
+  if (!matchBox.hidden) {
+    const champion = table.seats.findIndex(s => s.stack > 0);
+    const winningStack = champion < 0 ? 0 : table.seats[champion].stack;
+    matchBox.textContent = `共 ${table.hand} 手 · 冠军筹码 ${number(winningStack)} · 你的筹码 ${number(hero.stack)}`;
+  }
   byId("moves").hidden = !yours;
-  byId("sizing").hidden = !rule?.canRaise || rule.min === rule.max;
+  if (pendingBet && (!yours || !sameDecision())) closeEditors();
   raise.disabled = !rule?.canRaise;
   byId("all-in").disabled = !rule || (!rule.canRaise && rule.call !== hero.stack);
-  raise.textContent = table.price ? "Raise" : "Bet";
+  raise.textContent = table.price ? "加注…" : "下注…";
   if (yours) {
-    byId("call").textContent = rule.toCall ? `Call ${number(rule.call)}` : "Check";
+    byId("call").textContent = rule.toCall ? `${rule.call === hero.stack ? "全下跟注" : "跟注"} ${number(rule.call)}` : "过牌";
     if (rule.canRaise) {
       amount.min = exactBet.min = rule.min;
       amount.max = exactBet.max = rule.max;
-      if (resetAmount) amount.value = rule.min;
-      updateRaise();
+      if (!pendingBet && resetAmount) amount.value = rule.min;
+      if (!pendingBet) updateRaise();
     }
   }
   renderPreActions(yours, presenting);
-  next.hidden = loading || moving || presenting || (connection ? !table.canStart && (!table.ended || table.finished || table.pace && !table.isHost) : !table.ended);
-  next.textContent = lobby ? "Start game" : table.matchOver ? "Play again" : "Deal next hand";
+  next.hidden = loading || moving || presenting || (connection ? !table.canRematch && !table.canReady && !table.canStart && !table.canTakeHost && (!table.ended || table.finished || table.pace && !table.isHost) : !table.ended);
+  next.textContent = table.canRematch ? "原班人马再来一局" : table.canReady ? "确认参赛" : table.canTakeHost ? "接管好友房" : lobby ? "开始比赛" : table.matchOver ? "再来一局" : "立即发下一手";
   syncClockLabel();
   byId("room-bar").hidden = !connection;
+  journal.observe(table, index, connection, seatLabel, presenting);
   if (connection) {
     byId("room-code").textContent = connection.code;
     const players = table.seats.filter(seat => seat.human).length;
-    byId("room-players").textContent = `${players} / ${table.seats.length} human seats`;
+    byId("room-players").textContent = `真人 ${players} / ${table.seats.length}`;
     updateClock();
   }
 }
 
-function continueGame() {
+function continueGame(resumeRemaining = null) {
   clearTimeout(timer);
   trainingClock = null;
   render();
   if (table.actor > 0) {
-    timer = setTimeout(() => {
+    function takeTurn() {
+      if (document.hidden || document.querySelector("dialog[open]")) {
+        timer = setTimeout(takeTurn, 300);
+        return;
+      }
       const { type, total } = botMove(table);
       table.act(type, total);
       continueGame();
-    }, 330 + motion.remaining);
+    }
+    timer = setTimeout(takeTurn, 330 + motion.remaining);
   } else if (table.actor === 0 || table.ended && !table.matchOver) {
     const turn = table.actor === 0;
     const now = performance.now();
     trainingClock = { turn, remaining: 1000 * (turn ? training.turnSeconds : training.delaySeconds),
       tick: now + motion.remaining };
+    if (Number.isFinite(resumeRemaining)) trainingClock.remaining = Math.min(trainingClock.remaining, Math.max(0, resumeRemaining));
     syncClockLabel();
   }
+  saveTraining(table, trainingClock);
+}
+
+function checkpoint() {
+  if (!connection) saveTraining(table, trainingClock);
+}
+window.addEventListener("pagehide", checkpoint);
+document.addEventListener("visibilitychange", () => { if (document.hidden) checkpoint(); });
+
+function resumeTrainingOrDeal() {
+  const saved = restoreTraining();
+  if (!saved) { void deal(); return; }
+  table = saved.table;
+  training = table.pace;
+  byId("solo-seats").value = String(training.seatCount);
+  byId("solo-preset").value = training.preset;
+  byId("solo-preset").dispatchEvent(new Event("change"));
+  byId("solo-difficulty").value = table.botDifficulty || "standard";
+  continueGame(saved.remaining);
 }
 
 function syncClockLabel() {
-  const ms = connection ? table.nextDealAt ? table.nextDealAt - Date.now() : null : trainingClock?.remaining;
+  const until = table.nextDealAt || (table.actor === heroIndex() ? table.deadline : null);
+  const ms = connection ? until ? until - Date.now() : null : trainingClock?.remaining;
   const show = ms != null && (connection || !trainingClock.turn || table.actor === 0);
-  const text = show ? `${Math.max(0, Math.ceil(ms / 1000))}s` : "";
+  const text = show ? `${Math.max(0, Math.ceil(ms / 1000))} 秒` : "";
   const label = byId("table-countdown");
-  label.textContent = text ? (table.ended ? `Next hand · ${text}` : `Your clock · ${text}`) : "";
+  label.textContent = text ? (table.ended ? `下一手 · ${text}` : `剩 ${text}`) : "";
+  byId("action-clock").textContent = label.textContent;
+  byId("action-clock").classList.toggle("urgent", show && ms <= 5000 && !table.ended);
 }
 
 setInterval(() => {
@@ -370,13 +477,60 @@ function play(type, total) {
   continueGame();
 }
 
-byId("fold").addEventListener("click", () => play("fold"));
-byId("call").addEventListener("click", () => play(legal()?.toCall ? "call" : "check"));
-raise.addEventListener("click", () => play("raise", exactBet.valueAsNumber));
-byId("all-in").addEventListener("click", () => {
+const betDialog = byId("bet-dialog");
+const shoveDialog = byId("shove-dialog");
+let pendingBet = null;
+function currentDecision() {
+  return [connection?.code || "solo", table.hand, table.street, table.actor, table.price, table.seats[heroIndex()].stack, table.seats[heroIndex()].round].join("|");
+}
+function sameDecision() { return pendingBet?.key === currentDecision(); }
+function closeEditors() {
+  pendingBet = null;
+  if (shoveDialog.open) shoveDialog.close();
+  if (betDialog.open) betDialog.close();
+}
+function askAllIn(type) {
   const rule = legal();
-  if (rule?.canRaise) play("raise", rule.max);
-  else if (rule?.call && rule.call === table.seats[heroIndex()].stack) play("call");
+  const hero = table.seats[heroIndex()];
+  if (table.actor !== heroIndex() || moving || loading || !rule ||
+      (type === "raise" ? !rule.canRaise : !rule.call || rule.call !== hero.stack)) return;
+  pendingBet = { key: currentDecision(), type };
+  byId("shove-summary").textContent = `将投入剩余全部 ${number(hero.stack)} 筹码，本轮合计 ${number(hero.round + hero.stack)}。`;
+  if (!shoveDialog.open) shoveDialog.showModal();
+}
+byId("fold").addEventListener("click", () => play("fold"));
+byId("call").addEventListener("click", () => {
+  const rule = legal();
+  if (rule?.call && rule.call === table.seats[heroIndex()].stack) askAllIn("call");
+  else if (rule) play(rule.toCall ? "call" : "check");
+});
+raise.addEventListener("click", () => {
+  if (!legal()?.canRaise || table.actor !== heroIndex()) return;
+  pendingBet = { key: currentDecision() };
+  byId("bet-title").textContent = table.price ? "加注到" : "下注金额";
+  updateRaise();
+  betDialog.showModal();
+});
+byId("bet-confirm").addEventListener("click", () => {
+  const rule = legal();
+  const total = exactBet.valueAsNumber;
+  if (!sameDecision() || !rule?.canRaise || !Number.isSafeInteger(total) || total < rule.min || total > rule.max) return;
+  if (total === rule.max) { askAllIn("raise"); return; }
+  closeEditors();
+  play("raise", total);
+});
+byId("all-in").addEventListener("click", () => askAllIn(legal()?.canRaise ? "raise" : "call"));
+byId("bet-close").addEventListener("click", closeEditors);
+byId("shove-cancel").addEventListener("click", () => shoveDialog.close());
+shoveDialog.addEventListener("close", () => { if (!betDialog.open && !shoveDialog.open) pendingBet = null; });
+betDialog.addEventListener("close", () => { if (!betDialog.open && !shoveDialog.open) pendingBet = null; });
+byId("shove-confirm").addEventListener("click", () => {
+  if (!sameDecision()) { closeEditors(); return; }
+  const type = pendingBet.type;
+  const rule = legal();
+  closeEditors();
+  if (type === "raise" && rule?.canRaise) play("raise", rule.max);
+  else if (type === "call" && rule?.call && rule.call === table.seats[heroIndex()].stack) play("call");
 });
 amount.addEventListener("input", () => updateRaise());
 exactBet.addEventListener("input", () => updateRaise(true));
@@ -409,10 +563,64 @@ document.addEventListener("keydown", event => {
 });
 next.addEventListener("click", () => {
   if (motion.remaining > 0) return;
-  if (connection) void roomMove(table.canStart ? "start" : "next");
+  if (connection) void roomMove(table.canRematch ? "rematch" : table.canReady ? "ready" : table.canTakeHost ? "takeover" : table.canStart ? "start" : "next");
   else if (table.matchOver) newTable();
   else void deal();
 });
+const infoDialog = byId("info-dialog");
+const sidebar = document.querySelector(".sidebar");
+byId("table-info").addEventListener("click", () => {
+  byId("info-panels").append(sidebar);
+  infoDialog.showModal();
+});
+byId("winning-close").addEventListener("click", () => byId("winning-dialog").close());
+byId("info-close").addEventListener("click", () => infoDialog.close());
+infoDialog.addEventListener("close", () => document.querySelector(".game-layout").append(sidebar));
+const lessons = [
+  { name: "盲注与跟注", prompt: "大盲是 20，你已下小盲 10。无人加注，你还需投入多少才能跟注？",
+    choices: ["10", "20", "30"], correct: 0, answer: "已下的 10 算在本轮投入里，只要再补 10。" },
+  { name: "看懂加注到", prompt: "本轮你已投入 20，对手加到 80。你选择「加注到 160」，还需投入多少？",
+    choices: ["80", "140", "160"], correct: 1, answer: "加到 160 是本轮合计。扣掉你已投入的 20，这次再放入 140。" },
+  { name: "主池与边池", prompt: "三人各投 100、300、500，摊牌从强到弱是双 A、双 K、双 Q。双 K 能拿多少？",
+    choices: ["300", "400", "600"], correct: 1, answer: "双 A 拿主池 300，双 K 拿与双 Q 争夺的边池 400。最后无人跟注的 200 退回给双 Q。" },
+];
+const tourPanel = byId("tour-panel");
+function endTour() {
+  tourPanel.hidden = true;
+  tourPanel.replaceChildren();
+  byId("tour-start").hidden = false;
+}
+function showLesson(index) {
+  const lesson = lessons[index];
+  byId("tour-start").hidden = true;
+  tourPanel.hidden = false;
+  const heading = element("strong", "", `${index + 1} / ${lessons.length} · ${lesson.name}`);
+  const prompt = element("p", "", lesson.prompt);
+  const choices = element("div", "tour-choices");
+  const feedback = element("p", "tour-feedback");
+  feedback.setAttribute("role", "status");
+  const nav = element("div", "tour-nav");
+  const skip = element("button", "quiet", "退出演练");
+  const advance = element("button", "primary", index + 1 === lessons.length ? "回到规则" : "下一题");
+  advance.hidden = true;
+  for (const [i, label] of lesson.choices.entries()) {
+    const button = element("button", "outline", label);
+    button.type = "button";
+    button.addEventListener("click", () => {
+      const right = i === lesson.correct;
+      feedback.textContent = right ? "答对了。" + lesson.answer : "再算一次。" + (index === 2 ? "先从三人的投入各扣去 100 组成主池。" : "先扣掉自己已经投入的筹码。");
+      if (right) { for (const b of choices.children) b.disabled = true; advance.hidden = false; }
+    });
+    choices.append(button);
+  }
+  skip.type = advance.type = "button";
+  skip.addEventListener("click", endTour);
+  advance.addEventListener("click", () => index + 1 < lessons.length ? showLesson(index + 1) : endTour());
+  nav.append(skip, advance);
+  tourPanel.replaceChildren(heading, prompt, choices, feedback, nav);
+}
+byId("tour-start").addEventListener("click", () => showLesson(0));
+byId("rules").addEventListener("close", endTour);
 byId("rules-btn").addEventListener("click", () => byId("rules").showModal());
 byId("reset-btn").addEventListener("click", () => {
   reset.returnValue = "";
@@ -427,10 +635,11 @@ function updateClock() {
   byId("room-timer").textContent = seconds === null ? "" : `${seconds}s`;
 }
 
-function disconnect() {
+function disconnect(expired = false) {
   if (!connection) return;
   clearTimeout(polling);
   closeDirectRoom();
+  leaveSeat(connection.code, expired);
   connection = null;
   moving = false;
   const url = new URL(location.href);
@@ -440,21 +649,22 @@ function disconnect() {
 
 function accept(remote) {
   if (!remote?.seats || (table.revision && remote.revision < table.revision)) return;
-  const changed = table.revision !== remote.revision;
+  const changed = table.revision !== remote.revision || table.canTakeHost !== remote.canTakeHost || table.canStart !== remote.canStart;
   table = remote;
   if (changed) render();
 }
 
 function connect(remote, token) {
+  checkpoint();
   clearTimeout(timer);
   trainingClock = null;
   clearTimeout(polling);
   motion.reset();
   loading = false;
   moving = false;
-  connection = { code: remote.code, token };
+  connection = { code: remote.code, token, failures: 0, pendingSkin: document.documentElement.dataset.skin };
   table = remote;
-  try { sessionStorage.setItem(`river-room:${remote.code}`, token); } catch { /* private storage may be off */ }
+  rememberSeat(remote.code, token);
   const url = new URL(location.href);
   url.searchParams.set("room", remote.code);
   window.history.replaceState(null, "", url);
@@ -464,31 +674,60 @@ function connect(remote, token) {
 
 async function pollRoom() {
   const current = connection;
-  if (!current) return;
+  if (!current || current.polling) return;
+  current.polling = true;
   try {
     if (!moving) {
-      const remote = await roomRequest(`/${current.code}`, { token: current.token });
+      const skin = current.pendingSkin;
+      const syncSkin = skin && table.canSetSkin && !isLegacyRoom(current.code) && table.seats[table.you].skin !== skin;
+      const remote = syncSkin
+        ? await roomRequest(`/${current.code}/skin`, { token: current.token, data: { skin } })
+        : await roomRequest(`/${current.code}`, { token: current.token });
       if (connection === current) {
+        if (skin === current.pendingSkin) current.pendingSkin = null;
         accept(remote);
-        const wasOffline = status.textContent === "Reconnecting to the room…";
-        if (wasOffline) render(false);
+        if (current.failures) render(false);
+        current.failures = 0;
         updateClock();
       }
     }
   } catch (error) {
     if (connection !== current) return;
+    if (error.status === 409 && error.state?.seats) { accept(error.state); return; }
     if (error.status === 404 || error.status === 403) {
       const code = current.code;
-      newTable();
+      disconnect(true);
+      motion.reset();
+      table = trainingTable();
+      resumeTrainingOrDeal();
       showRoom(true, code);
       roomError.textContent = error.message;
       return;
     }
-    status.textContent = "Reconnecting to the room…";
+    current.failures++;
+    status.textContent = "连接中断，正在恢复原座位…";
   } finally {
-    if (connection === current) polling = setTimeout(pollRoom, 1200);
+    current.polling = false;
+    if (connection === current) {
+      clearTimeout(polling);
+      const interval = table.started && !table.ended && table.actor !== table.you ? 550 : 1200;
+      polling = setTimeout(pollRoom, document.hidden ? 12000 : Math.min(10000, interval * 2 ** current.failures));
+    }
   }
 }
+
+function refreshRoom() {
+  if (!connection || document.hidden) return;
+  clearTimeout(polling);
+  void pollRoom();
+}
+document.addEventListener("visibilitychange", refreshRoom);
+window.addEventListener("online", refreshRoom);
+document.addEventListener("characterchange", () => {
+  if (!connection) return;
+  connection.pendingSkin = document.documentElement.dataset.skin;
+  refreshRoom();
+});
 
 async function roomMove(route, data = {}) {
   if (!connection || moving) return;
@@ -521,18 +760,28 @@ function roomMode(join) {
   byId("code-field").hidden = !join;
   byId("room-options").hidden = join;
   byId("room-input").required = join;
-  byId("room-submit").textContent = join ? "Join room" : "Create room";
+  byId("room-submit").textContent = join ? "加入房间" : "创建房间";
   roomError.textContent = "";
 }
 
 function showRoom(join = false, code = "") {
   roomMode(join);
   byId("room-input").value = code;
+  try { byId("room-name").value = localStorage.getItem("river-room:nickname") || ""; } catch { /* optional preference */ }
+  if (join && savedSeat(code)) {
+    byId("room-name").value ||= "玩家";
+    byId("room-submit").textContent = "回到原座位";
+  }
+  byId("room-note").hidden = false;
+  byId("room-note").textContent = isLegacyRoom(code) ? "旧版直连房需要房主保持在线。" : "好友房由服务器保存，可用同一设备回到原座位。";
   if (!roomDialog.open) roomDialog.showModal();
 }
 
-byId("room-note").hidden = !directRooms;
-byId("online-btn").addEventListener("click", () => showRoom());
+byId("online-btn").addEventListener("click", () => {
+  const recent = lastRoom();
+  if (!connection && validRoomCode(recent) && savedSeat(recent)) showRoom(true, recent);
+  else showRoom();
+});
 byId("room-close").addEventListener("click", () => roomDialog.close());
 byId("create-mode").addEventListener("click", () => roomMode(false));
 byId("join-mode").addEventListener("click", () => roomMode(true));
@@ -541,16 +790,21 @@ byId("room-form").addEventListener("submit", async event => {
   const name = byId("room-name").value.trim();
   const code = byId("room-input").value.trim().toUpperCase();
   const submit = byId("room-submit");
-  if (joining && !validRoomCode(code)) { roomError.textContent = "Enter the eight-character invite code."; return; }
+  if (submit.disabled) return;
+  if (joining && !validRoomCode(code)) { roomError.textContent = "请输入 8 位房间码。"; return; }
   submit.disabled = true;
   roomError.textContent = "";
   try {
-    let saved;
-    try { saved = joining && sessionStorage.getItem(`river-room:${code}`); } catch { /* storage may be off */ }
+    const saved = joining ? savedSeat(code) : null;
     const { preset, seatCount } = readRoom();
-    const data = joining ? { name } : { name, preset, seatCount, fillBots: byId("room-fill").checked };
+    const skin = document.documentElement.dataset.skin;
+    const data = joining ? { name, skin } : { name, skin, preset, seatCount, fillBots: byId("room-fill").checked };
+    const kind = joining ? "join" : "create";
+    data.requestId = admissionKey(kind, [joining ? code : "", data]);
     const remote = await roomRequest(joining ? `/${code}/join` : "", { token: saved, data });
     connect(remote, remote.token || saved);
+    clearAdmission(kind);
+    try { localStorage.setItem("river-room:nickname", remote.seats[remote.you].name); } catch { /* optional preference */ }
     roomDialog.close();
   } catch (error) {
     roomError.textContent = error.message;
@@ -561,27 +815,41 @@ byId("room-form").addEventListener("submit", async event => {
 byId("copy-room").addEventListener("click", async () => {
   const button = byId("copy-room");
   try {
-    await navigator.clipboard.writeText(location.href);
-    button.textContent = "Copied";
-    setTimeout(() => { button.textContent = "Copy invite"; }, 2000);
+    if (connection && isLegacyRoom(connection.code) && window.RiverRoomAndroid?.sharePeerRoom) {
+      window.RiverRoomAndroid.sharePeerRoom(connection.code);
+      return;
+    }
+    if (connection && window.RiverRoomAndroid?.shareRoom) {
+      window.RiverRoomAndroid.shareRoom(connection.code);
+      return;
+    }
+    await navigator.clipboard.writeText(publicInviteURL(connection.code));
+    button.textContent = "已复制";
+    setTimeout(() => { button.textContent = "分享邀请"; }, 2000);
   } catch {
-    status.textContent = `Share room code ${connection?.code || ""}`;
+    status.textContent = `房间码 ${connection?.code || ""}`;
   }
 });
 
 async function initialize() {
-  const code = new URL(location.href).searchParams.get("room")?.toUpperCase() || "";
+  const requested = new URL(location.href).searchParams.get("room");
+  const code = requested?.toUpperCase() || lastRoom() || "";
   if (validRoomCode(code)) {
+    const token = savedSeat(code);
     try {
-      const token = sessionStorage.getItem(`river-room:${code}`);
-      if (token) {
+      if (token && navigator.onLine !== false) {
         connect(await roomRequest(`/${code}`, { token }), token);
         return;
       }
-    } catch { /* show the join dialog if the saved seat is unavailable */ }
-    showRoom(true, code);
+    } catch (error) {
+      if (error.status === 403 || error.status === 404) leaveSeat(code, true);
+    }
+    if (requested || savedSeat(code)) {
+      showRoom(true, code);
+      if (savedSeat(code)) roomError.textContent = "已保留你的座位。联网后可恢复，关闭此窗口可继续单机训练。";
+    }
   }
-  void deal();
+  resumeTrainingOrDeal();
 }
 
 void initialize();

@@ -67,6 +67,41 @@ test("bots value bet the nuts, call affordable draws, and fold weak hands to cos
   assert.deepEqual(botMove(tied, seededRandom(12)), { type: "call" });
 });
 
+test("ten-handed opening ranges keep premium hands, respect position and ignore unseen cards", () => {
+  const table = new Table({});
+  table.start({ cards: CARDS, source: "local" });
+  const opener = table.actor;
+  assert.equal(opener, 3);
+  const openerSeat = table.seats[opener];
+  for (const other of table.seats.filter(seat => seat !== openerSeat)) {
+    Object.defineProperty(other, "cards", { configurable: true, get() { assert.fail("Read opponent cards."); } });
+  }
+  Object.defineProperty(table, "deck", { get() { assert.fail("Read future cards."); } });
+  for (const cards of ["As Ah", "Ks Kh", "As Ks", "7c 2d"]) {
+    openerSeat.cards = cards.split(" ");
+    for (let seed = 1; seed <= 500; seed++) {
+      assert.equal(botMove(table, seededRandom(seed)).type, cards.startsWith("7") ? "fold" : "raise");
+    }
+  }
+  openerSeat.cards = ["As", "5s"];
+  assert.equal(botMove(table, seededRandom(1)).type, "fold");
+  table.botDifficulty = "easy";
+  assert.notEqual(botMove(table, seededRandom(1)).type, "fold");
+  table.botDifficulty = "expert";
+  while (table.actor !== table.dealer) table.act("fold");
+  const button = table.seats[table.actor];
+  Object.defineProperty(button, "cards", { value: ["Ks", "5s"] });
+  assert.notEqual(botMove(table, seededRandom(7)).type, "fold");
+});
+
+test("public stacks and contribution caps weight side-pot equity", () => {
+  const board = "As Ks Qs Js Ts".split(" ");
+  const share = estimateEquity(["2h", "3d"], board, [0, 0], seededRandom(17), [
+    { weight: 0.25, opponents: [0, 1] }, { weight: 0.75, opponents: [1] },
+  ]);
+  assert.ok(Math.abs(share - (0.25 / 3 + 0.75 / 2)) < 1e-10);
+});
+
 test("best five cards, ace-low straights, kickers and ties", () => {
   assert.equal(hand("As Ks Qs Js Ts 2d 3c").name, "Royal flush");
   assert.deepEqual(hand("As 2d 3c 4s 5d Jh Kh").score, [4, 5]);
@@ -100,6 +135,10 @@ test("side pot excludes the shortest stack and returns uncontested chips", () =>
   table.settle(true);
   assert.deepEqual(table.result.payouts, [300, 400, 0, 0, 0, 0]);
   assert.deepEqual(table.result.refunds, [0, 0, 200, 0, 0, 0]);
+  assert.deepEqual(table.result.pots, [
+    { amount: 300, shares: [{ seat: 0, amount: 300 }] },
+    { amount: 400, shares: [{ seat: 1, amount: 400 }] },
+  ]);
   assert.equal(table.seats.reduce((total, seat) => total + seat.stack, 0), 6000);
 });
 
@@ -113,6 +152,18 @@ test("split pots award the odd chip clockwise from the dealer", () => {
   }));
   table.settle(true);
   assert.deepEqual(table.result.payouts, [7, 8, 0, 0, 0, 0]);
+  assert.deepEqual(table.result.pots, [{ amount: 15, shares: [{ seat: 1, amount: 8 }, { seat: 0, amount: 7 }] }]);
+});
+
+test("folded contributors do not create side pots or award extra odd chips", () => {
+  const table = new Table();
+  table.dealer = 0;
+  table.board = "As Ks Qs Js Ts".split(" ");
+  [5, 5, 1, 2, 3, 0].forEach((committed, i) => Object.assign(table.seats[i], {
+    folded: i > 1, cards: i === 0 ? ["2s","3s"] : i === 1 ? ["4s","5s"] : [], committed,
+  }));
+  table.settle(true);
+  assert.deepEqual(table.result.pots, [{ amount: 16, shares: [{ seat: 1, amount: 8 }, { seat: 0, amount: 8 }] }]);
 });
 
 test("a short all-in requires matching but does not reopen action", () => {

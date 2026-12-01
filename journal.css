@@ -1,0 +1,13 @@
+#review-dialog { width: min(35rem, calc(100% - 1.1rem)); max-height: 88vh; overflow: auto; overscroll-behavior: contain; color: #f3f2eb; }
+.review-tabs { display: flex; gap: .35rem; margin: .85rem 0; }
+.review-tabs button { flex: 1; min-height: 44px; }
+.review-tabs [aria-pressed="true"] { color: #132520; background: #a5d9c4; border-color: #a5d9c4; }
+#review-pane { min-height: 8rem; display: grid; gap: .7rem; align-content: start; }
+#review-pane p, #review-pane h3 { margin: 0; }
+#review-pane p, #review-pane li { font-size: .94rem; line-height: 1.6; }
+.review-meta { color: #b9c8c2; }
+.review-cards { font: 600 1.08rem/1.6 Georgia, serif; letter-spacing: .08em; }
+.review-row, .review-actions button, .review-share { text-align: left; padding: .65rem .8rem; min-height: 44px; }
+.review-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
+.review-actions button { flex: 1 1 auto; text-align: center; }
+.review-log { margin: 0; padding-left: 1.25rem; color: #d0ded7; }

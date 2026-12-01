@@ -4,7 +4,7 @@ River Room runs play-money, no-limit Texas Hold’em tournaments for 2–10 seat
 
 ## Play
 
-[Play on GitHub Pages](https://sanchez411118-creator.github.io/river-room-holdem/). **Training setup** changes your solo tournament. To play with friends, choose **Play with friends**, set the pace and seat count, then share the invite. The host can fill spare seats with bots or start a human-only table once two people join. Registration closes when the tournament starts. A returning player can resume their seat from the same browser tab.
+[Play on GitHub Pages](https://sanchez411118-creator.github.io/river-room-holdem/). Open **训练** to set up a solo tournament, or **好友** to create or join a private room. The host can fill spare seats with bots or start a human-only table once two people join. Registration closes when the tournament starts. Returning to the same browser profile or Android installation restores the seat, including after the app closes. The invite contains only a room code.
 
 | Pace | Starting stack | Initial blinds | Double every | Turn clock |
 | --- | ---: | ---: | ---: | ---: |
@@ -16,11 +16,13 @@ River Room runs play-money, no-limit Texas Hold’em tournaments for 2–10 seat
 
 The presets follow the [PokerTH Web Client](https://github.com/narmod/pokerth-web-client/blob/main/public/modules/create-presets.mjs). Matches run on River Room. On timeout, a player checks if possible and folds when facing a bet. Hands advance automatically.
 
-Open **Skins** to choose a table host, card back and matching deal and win effects. You can switch during a hand. The game remembers your choice on this device. [Artwork credits](art/CREDITS.txt)
+Tap your character to choose among six portraits, card backs and deal or win effects. The same panel offers reduced motion and optional table sounds. [Artwork credits](art/CREDITS.txt)
 
-The [Android release](https://github.com/sanchez411118-creator/river-room-holdem/releases/latest) includes the signed APK for Android 8.0 and later. Solo games work offline. Connect to the internet to host or join a friend’s table.
+The Chinese mobile table keeps your hand, call price, turn clock and actions in view. Open **训练** to pick a pace, seat count and bot difficulty. The app saves solo play locally. **复盘** keeps the last 30 completed hands, replays their public cards street by street, and lets you retry a completed solo decision without changing your stack. It also includes three weekly practice questions.
 
-Solo browser play requests a shuffled deck from the [Deck of Cards API](https://deckofcardsapi.com/). If the deck is unavailable or invalid, it uses a local shuffle with Web Crypto. Rooms reveal each player's private cards to that player until showdown. On GitHub Pages, [PeerJS](https://peerjs.com/server/cloud) connects players directly and the host's browser runs the room. Keep the host tab open. Some networks may prevent WebRTC connections. The [server-hosted edition](https://river-room-holdem.cubicbride.chatgpt.site/) uses the HTTP room API.
+The [1.4.0 Android release candidate](https://github.com/sanchez411118-creator/river-room-holdem/releases/tag/v1.4.0) includes the signed APK for Android 8.0 and later. Solo games work offline. Connect to the internet to host or join a friend’s table.
+
+Solo browser play requests a shuffled deck from the [Deck of Cards API](https://deckofcardsapi.com/). If the deck is unavailable or invalid, it uses a local shuffle with Web Crypto. The APK, GitHub Pages and [hosted game](https://river-room-holdem.cubicbride.chatgpt.site/) use the same server for new friend rooms. Other players can continue after the host disconnects. Only your own cards are visible until showdown, and folded cards stay private. Existing direct-connect rooms hosted by 1.3 clients can still be joined from the APK or GitHub Pages while their original host is online.
 
 ## Run locally
 
@@ -57,7 +59,11 @@ curl -X POST http://127.0.0.1:8787/api/tables/TABLE_ID/action \
 | `POST /api/rooms/{code}/start` | Start the first hand as host |
 | `POST /api/rooms/{code}/action` | Act when it is your turn |
 | `POST /api/rooms/{code}/next` | Deal another hand |
+| `POST /api/rooms/{code}/rematch` | Open the next tournament in the same room with fresh stacks |
+| `POST /api/rooms/{code}/ready` | Confirm a seat in the rematch |
+| `POST /api/rooms/{code}/takeover` | Take over a waiting or finished room after the host has been absent for 60 seconds |
+| `POST /api/rooms/{code}/skin` | Set your own seat's character with a `skin` ID; repeated choices are idempotent |
 
-Supply the returned seat token as an `Authorization: Bearer TOKEN` header after joining. For start, action, and next requests, pass the current `revision`. The action format matches the solo API. A 409 carrying an updated view means the caller should replace its local state before retrying. Both create APIs accept a `seatCount` from 2 to 10 and the preset IDs `normal`, `relaxed`, `fast`, `ranking` or `wecup`. The host can deal the next hand early. Polling advances a room after its between-hand countdown.
+Supply the returned seat token as an `Authorization: Bearer TOKEN` header after joining. Create and join optionally accept a chosen `skin` and a private random UUIDv4 `requestId`; repeating the same admission request recovers the original seat after a lost response. Keep the request ID and seat token on the device. Betting and room-management mutations require the current `revision`. A 409 with an updated view means the caller should replace its local state before acting again. Both create APIs accept a `seatCount` from 2 to 10 and the preset IDs `normal`, `relaxed`, `fast`, `ranking` or `wecup`. The host can deal the next hand early. Polling applies the turn timeout and starts the next hand. In a rematch, everyone can confirm immediately. After a minute the host can start with confirmed players, subject to the room's minimum.
 
 `npm start` runs both APIs locally. Multiplayer uses in-memory rooms locally and D1 on the hosted Worker. To build the Worker bundle, run `npm run build`.

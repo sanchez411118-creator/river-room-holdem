@@ -1,8 +1,8 @@
 const scope = new URL(self.registration.scope);
 const prefix = `river-room-shell:${scope.pathname}:`;
-const cacheName = `${prefix}wardrobe-2`;
+const cacheName = `${prefix}table-1.4.0`;
 const fileNames = [
-  "index.html", "room.css", "skins.css", "motion.css",
+  "index.html", "room.css", "skins.css", "motion.css", "journal.css", "journal.mjs",
   "room.mjs", "poker.mjs", "setup.mjs", "motion.mjs", "skins.mjs", "online.mjs", "direct.mjs", "rooms.mjs",
   "art/sakura.webp", "art/moon.webp", "art/ember.webp",
   "art/sakura.svg", "art/moon.svg", "art/ember.svg", "art/CREDITS.txt",

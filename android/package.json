@@ -1,0 +1,11 @@
+{
+  "name": "river-room-android",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "esbuild": "0.25.12"
+  }
+}

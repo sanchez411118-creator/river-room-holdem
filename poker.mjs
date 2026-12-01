@@ -110,6 +110,7 @@ export class Table {
   constructor(settings) {
     // Snapshots and clients from before tournaments used six fixed-blind seats.
     this.settings = settings === undefined ? null : tournamentSettings(settings);
+    this.botDifficulty = ["easy", "expert"].includes(settings?.botDifficulty) ? settings.botDifficulty : "standard";
     this.seats = NAMES.slice(0, this.settings?.seatCount ?? 6).map(name => ({
       name, stack: this.settings?.startingStack ?? 1000, cards: [], folded: false,
       round: 0, committed: 0, actedAt: null, last: "", pressure: 0 }));
@@ -288,6 +289,7 @@ export class Table {
     const heights = [...new Set(this.seats.map(seat => seat.committed).filter(Boolean))].sort((a, b) => a - b);
     const payouts = this.seats.map(() => 0);
     const refunds = this.seats.map(() => 0);
+    const layers = [];
     const pot = this.pot;
     let previous = 0;
     for (const height of heights) {
@@ -303,6 +305,16 @@ export class Table {
         for (const index of contributors) refunds[index] += slice;
         continue;
       }
+      const amount = slice * contributors.length;
+      // A folded contributor's smaller commitment does not create a new side pot.
+      const last = layers[layers.length - 1];
+      if (last && last.eligible.length === eligible.length && last.eligible.every((index, i) => index === eligible[i])) {
+        last.amount += amount;
+      } else {
+        layers.push({ amount, eligible });
+      }
+    }
+    const pots = layers.map(({ amount, eligible }) => {
       eligible.sort((a, b) => {
         const rank = showdown ? compareHands(ranks[b].score, ranks[a].score) : 0;
         const order = index => (index - this.dealer - 1 + this.seats.length) % this.seats.length;
@@ -311,17 +323,19 @@ export class Table {
       const winners = showdown
         ? eligible.filter(index => compareHands(ranks[index].score, ranks[eligible[0]].score) === 0)
         : eligible;
-      const amount = slice * contributors.length;
-      winners.forEach((index, position) => {
-        payouts[index] += Math.floor(amount / winners.length) + Number(position < amount % winners.length);
+      const shares = winners.map((seat, position) => {
+        const award = Math.floor(amount / winners.length) + Number(position < amount % winners.length);
+        payouts[seat] += award;
+        return { seat, amount: award };
       });
-    }
+      return { amount, shares };
+    });
     this.seats.forEach((seat, index) => {
       seat.stack += payouts[index] + refunds[index];
       seat.round = 0;
       if (payouts[index]) this.note(`${seat.name} wins ${payouts[index]}${showdown ? ` · ${ranks[index].name}` : ""}`);
     });
-    this.result = { showdown, ranks, payouts, refunds, pot };
+    this.result = { showdown, ranks, payouts, refunds, pot, pots };
     if (this.settings) {
       for (const seat of this.seats) {
         if (seat.cards.length && seat.stack === 0) this.note(`Eliminated · ${seat.name}`);
@@ -402,15 +416,13 @@ function makeHandRanker() {
 function startingStrength(first, second) {
   const a = first % 13 + 2;
   const b = second % 13 + 2;
-  if (a === b) return 24 + a * 2;
-  return Math.max(a, b) + Math.min(a, b) * 0.75 +
-    (((first / 13) | 0) === ((second / 13) | 0) ? 2.5 : 0) +
-    (Math.abs(a - b) <= 2 ? 1.5 : 0);
+  const tier = preflopTier([CARDS[first], CARDS[second]]);
+  return (7 - tier) * 32 + Math.max(a, b) + Math.min(a, b) * 0.75 + (a === b ? 3 : 0);
 }
 
 const rankForEquity = makeHandRanker();
 
-export function estimateEquity(cards, board, opponentPressure, random = Math.random) {
+export function estimateEquity(cards, board, opponentPressure, random = Math.random, sidePots = null) {
   const [first, second] = cards.map(card => cardIds.get(card));
   const known = board.map(card => cardIds.get(card));
   const excluded = new Set([first, second, ...known]);
@@ -419,6 +431,7 @@ export function estimateEquity(cards, board, opponentPressure, random = Math.ran
   const trials = board.length === 0 ? 72 : 96;
   let cursor = 0;
   let share = 0;
+  const opponentRanks = new Int32Array(opponentPressure.length);
   function draw() {
     const pick = cursor + Math.floor(random() * (pool.length - cursor));
     const card = pool[pick];
@@ -450,6 +463,18 @@ export function estimateEquity(cards, board, opponentPressure, random = Math.ran
     }
     for (let i = known.length; i < 5; i++) runout[i] = draw();
     const hero = rankForEquity(runout, first, second);
+    if (sidePots) {
+      for (let i = 0; i < opponentRanks.length; i++) opponentRanks[i] = rankForEquity(runout, pool[i * 2], pool[i * 2 + 1]);
+      for (const { weight, opponents } of sidePots) {
+        let ties = 1;
+        for (const index of opponents) {
+          if (opponentRanks[index] > hero) { ties = 0; break; }
+          if (opponentRanks[index] === hero) ties++;
+        }
+        if (ties) share += weight / ties;
+      }
+      continue;
+    }
     let tied = 1;
     for (let slot = 0; slot < opponentPressure.length * 2; slot += 2) {
       const opponent = rankForEquity(runout, pool[slot], pool[slot + 1]);
@@ -470,6 +495,75 @@ const BOT_STYLES = [
   { caution: -0.018, aggression: 0.61, bluff: 0.17 },
 ];
 
+// Opening ranges expand toward the button. Unlisted combinations are normally passed.
+const PREFLOP_TIERS = [
+  "AA KK QQ AKs",
+  "JJ TT AQs AKo",
+  "99 88 AJs ATs KQs AQo KJs QJs",
+  "77 66 A9s A8s A7s A6s A5s A4s KTs QTs JTs T9s AJo KQo",
+  "55 44 33 22 A3s A2s K9s K8s Q9s J9s T8s 98s 87s 76s 65s ATo KJo QJo",
+  "K7s K6s K5s K4s Q8s J8s T7s 97s 86s 75s 54s A9o A8o A7o A6o A5o KTo QTo JTo",
+  "K3s K2s Q7s Q6s Q5s J7s 96s 85s 64s 53s 43s A4o A3o A2o K9o Q9o J9o T9o 98o",
+];
+const handTiers = new Map(PREFLOP_TIERS.flatMap((group, tier) => group.split(" ").map(hand => [hand, tier])));
+function preflopTier(cards) {
+  const [high, low] = RANKS.indexOf(cards[0][0]) >= RANKS.indexOf(cards[1][0]) ? cards : [cards[1], cards[0]];
+  const suffix = high[0] === low[0] ? "" : high[1] === low[1] ? "s" : "o";
+  return handTiers.get(high[0] + low[0] + suffix) ?? 7;
+}
+
+function openPreflop(table, rule, opponents, behind, effectiveMax, style, random) {
+  const { seats, actor, blind, price } = table;
+  const seat = seats[actor];
+  const tier = preflopTier(seat.cards);
+  const limpers = opponents.filter(other => other.last === "Call" || other.last === "All in").length;
+  const short = Math.min(rule.max, effectiveMax) <= 12 * blind;
+  let range = behind >= 7 ? 2 : behind >= 5 ? 3 : behind >= 3 ? 4 : behind >= 2 ? 5 : 6;
+  if (table.botDifficulty === "easy") range = Math.min(6, range + 1);
+  const free = rule.toCall === 0;
+  const premium = tier <= 1;
+  const canOpen = rule.canRaise && effectiveMax > price;
+  const raiseRange = Math.max(1, range - (limpers ? 1 : 0) - (free ? 1 : 0));
+  if (canOpen && tier <= raiseRange &&
+      (premium || random() < style.aggression + (limpers ? 0 : 0.15))) {
+    const multiple = (behind <= 2 ? 2.5 : 3) + limpers;
+    const target = short ? rule.max : Math.round(multiple * blind);
+    return { type: "raise", total: Math.min(rule.max, Math.max(rule.min, Math.min(effectiveMax, target))) };
+  }
+  if (free) return { type: "check" };
+  if (tier <= range && (!short || premium || tier <= raiseRange)) return { type: "call" };
+  return { type: "fold" };
+}
+
+// A short all-in opponent competes only for layers they actually covered.
+function equityLayers(seats, actor, call, opponents, total) {
+  const cap = seats[actor].committed + call;
+  if (!total || !opponents.some(other => !other.stack && other.committed < cap)) return null;
+  const commitments = seats.map((seat, index) => Math.min(cap, seat.committed + (index === actor ? call : 0)));
+  const levels = [...new Set(commitments.filter(Boolean))].sort((a, b) => a - b);
+  let previous = 0;
+  return levels.map(height => {
+    const weight = (height - previous) * commitments.filter(value => value >= height).length / total;
+    previous = height;
+    return { weight, opponents: opponents.map((other, index) =>
+      other.committed + other.stack >= height ? index : -1).filter(index => index >= 0) };
+  });
+}
+
+function liveDraw(cards, board) {
+  if (board.length === 5) return false;
+  const all = [...board, ...cards];
+  if (cards.some(card => all.filter(other => other[1] === card[1]).length === 4)) return true;
+  const known = new Set(board.map(card => card[0]));
+  const ranks = new Set(all.map(card => card[0]));
+  const sequence = "A23456789TJQKA";
+  for (let start = 0; start <= 9; start++) {
+    const window = [...sequence.slice(start, start + 5)];
+    if (window.filter(rank => ranks.has(rank)).length === 4 && window.some(rank => ranks.has(rank) && !known.has(rank))) return true;
+  }
+  return false;
+}
+
 export function botMove(table, random = Math.random) {
   const { actor, board, blind, price, seats } = table;
   const seat = seats[actor];
@@ -477,7 +571,9 @@ export function botMove(table, random = Math.random) {
   if (board.length === 5 && rankForEquity(board.map(card => cardIds.get(card))) === ((8 << 20) | (14 << 16))) {
     return { type: rule.toCall ? "call" : "check" };
   }
-  const style = BOT_STYLES[actor % BOT_STYLES.length];
+  const base = BOT_STYLES[actor % BOT_STYLES.length];
+  const style = table.botDifficulty === "easy" ? { caution: -0.045, aggression: 0.40, bluff: 0.025 }
+    : table.botDifficulty === "expert" ? { caution: base.caution / 2, aggression: base.aggression + 0.08, bluff: base.bluff + 0.04 } : base;
   const preflop = board.length === 0;
   const anchor = preflop ? table.big : table.dealer;
   const order = index => (index - anchor - 1 + seats.length) % seats.length;
@@ -490,20 +586,27 @@ export function botMove(table, random = Math.random) {
     const other = seats[index];
     eligiblePot += Math.min(other.committed, seat.committed + rule.call);
     if (index === actor || other.folded) continue;
-    opponents.push(other.pressure ?? 0);
+    opponents.push(other);
     if (other.stack > 0) {
-      if (order(index) > position) behind++;
+      if (order(index) > position && (!preflop || other.actedAt === null)) behind++;
       effectiveMax = Math.max(effectiveMax, other.round + other.stack);
     }
   }
-  const equity = estimateEquity(seat.cards, board, opponents, random);
-  const fairShare = 1 / (opponents.length + 1);
+  if (preflop && price <= blind) return openPreflop(table, rule, opponents, behind, effectiveMax, style, random);
+  // A player who has not voluntarily put chips in is not already a caller of a raise.
+  const invested = preflop ? opponents.filter(other => other.round > blind || other.actedAt != null || other.stack === 0) : opponents;
+  const field = invested.length ? invested : opponents;
+  const layers = !preflop ? equityLayers(seats, actor, rule.call, opponents, eligiblePot + rule.call) : null;
+  const equity = estimateEquity(seat.cards, board, field.map(other => other.pressure ?? 0), random, layers);
+  const fairShare = 1 / (field.length + 1);
   const unopened = preflop ? price <= blind : price === 0;
   const valueThreshold = Math.max(preflop ? 0.34 : 0.42, fairShare + (unopened ? 0.10 : 0.17));
   const valueBet = equity >= valueThreshold &&
     (equity > valueThreshold + 0.14 || random() < style.aggression);
-  const bluff = unopened && behind === 0 && opponents.length <= 2 && seat.stack > blind * 8 &&
-    equity >= fairShare * 0.46 && equity < valueThreshold && random() < style.bluff * (board.length === 5 ? 0.5 : 1);
+  const draw = !preflop && equity < valueThreshold && liveDraw(seat.cards, board);
+  const bluff = unopened && behind <= Number(draw) && opponents.length <= 2 && seat.stack > blind * 8 &&
+    equity >= fairShare * (draw ? 0.32 : 0.46) && equity < valueThreshold &&
+    random() < style.bluff * (draw ? 2 : board.length === 5 ? 0.5 : 1);
   if (rule.canRaise && effectiveMax > price && (valueBet || bluff)) {
     const fraction = preflop ? 0.52 : valueBet ? (equity > 0.72 ? 0.74 : 0.55) : 0.42;
     const increase = Math.max(blind, Math.round((table.pot + rule.call) * (fraction + random() * 0.10) / 5) * 5);
@@ -511,6 +614,7 @@ export function botMove(table, random = Math.random) {
     if (!bluff || target - seat.round < seat.stack / 2) return { type: "raise", total: Math.min(rule.max, target) };
   }
   if (!rule.toCall) return { type: "check" };
+  if (preflop && seat.cards.every(card => card[0] === "A")) return { type: "call" };
   const odds = rule.call / (eligiblePot + rule.call);
   const callFraction = rule.call / seat.stack;
   const floor = preflop ? 0.105 + fairShare * 0.49 : 0;

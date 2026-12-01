@@ -63,6 +63,7 @@ export function createTableMotion(surface, refresh) {
     refresh(wasBusy);
   }
   window.addEventListener("resize", finishEarly);
+  document.addEventListener("motionpreference", finishEarly);
   document.addEventListener("visibilitychange", () => { if (document.hidden) finishEarly(); });
   if (reduced.addEventListener) reduced.addEventListener("change", finishEarly);
   else reduced.addListener?.(finishEarly);
@@ -101,13 +102,15 @@ export function createTableMotion(surface, refresh) {
     const host = node("award-host");
     const title = node("award-title");
     const count = node("award-amount");
-    host.textContent = "Table host";
+    host.textContent = table.result.showdown ? "摊牌结果" : "本手结果";
     const winner = winners[0];
     const isHero = find(seatSelector(winner))?.classList.contains("hero");
-    title.textContent = winners.length > 1 ? "Pot shared" : isHero ? "You win" : `${table.seats[winner].name} wins`;
-    count.textContent = `${table.result.payouts.reduce((sum, chips) => sum + chips, 0).toLocaleString("en-US")} chips`;
+    const split = table.result.pots?.length === 1 && table.result.pots[0].shares.length > 1;
+    title.textContent = winners.length > 1 ? (split ? "平分底池" : "逐池结算") : isHero ? "你赢了" : `${find(seatSelector(winner))?.querySelector(".seat-name")?.textContent || table.seats[winner].name} 获胜`;
+    if (winners.length === 1) banner.dataset.skin = find(seatSelector(winner))?.querySelector(".seat-portrait")?.dataset.skin || document.documentElement.dataset.skin;
+    count.textContent = `${table.result.payouts.reduce((sum, chips) => sum + chips, 0).toLocaleString("zh-CN")} 筹码`;
     copy.append(host, title, count);
-      banner.append(node("award-portrait"), copy, node("award-crest"), node("award-mark"));
+    banner.append(node("award-portrait"), copy, node("award-crest"), node("award-mark"));
     for (let index = 0; index < 11; index++) {
       const particle = node("award-particle");
       particle.style.left = `${4 + index * 9}%`;
@@ -207,7 +210,7 @@ export function createTableMotion(surface, refresh) {
     else if (before?.hand !== state.hand) {
       startingChips = before?.settled || before?.hand === 0 ? before.seats.map(seat => seat.stack) : [];
     }
-    if (!before || !state.hand || document.hidden || reduced.matches || !layer.animate) return;
+    if (!before || !state.hand || document.hidden || reduced.matches || document.documentElement.hasAttribute("data-light-motion") || !layer.animate) return;
     const fresh = before.hand !== state.hand;
     if (fresh) clear();
     const time = now();
@@ -223,7 +226,7 @@ export function createTableMotion(surface, refresh) {
         }
       }
       start = time + Math.max(0, count - 1) * 42 + dealTime;
-      cue("Preflop", "Dealing hole cards…", time, start);
+      cue("Preflop", "正在派发底牌…", time, start);
       tail = start;
     }
 
@@ -235,7 +238,7 @@ export function createTableMotion(surface, refresh) {
     });
     if (folded) {
       const count = fresh ? 0 : before.board;
-      cue(count ? boardStreet(count - 1) : "Preflop", "Collecting folded cards…", start, start + 140);
+      cue(count ? boardStreet(count - 1) : "Preflop", "正在收回弃牌…", start, start + 140);
       start += 140;
     }
 
@@ -249,7 +252,7 @@ export function createTableMotion(surface, refresh) {
         start += 70;
       } while (index < state.board && boardStreet(index) === street);
       const finish = start - 70 + boardTime;
-      cue(street, `Dealing the ${street.toLowerCase()}…`, groupStart, finish);
+      cue(street, `正在发${{ Flop: "翻牌", Turn: "转牌", River: "河牌" }[street]}…`, groupStart, finish);
       start = tail = finish;
     }
 
@@ -261,7 +264,7 @@ export function createTableMotion(surface, refresh) {
             cardFlight(selector, selector, start, 270, "turnover");
           }
         }
-        cue("Showdown", "Showing hands…", start, start + 270);
+        cue("Showdown", "正在摊牌…", start, start + 270);
         start += 270;
       }
       const pot = find(potSelector) || find(".pot");
@@ -276,7 +279,7 @@ export function createTableMotion(surface, refresh) {
         }
       });
       tail = payoutStart + 564;
-      cue(table.street, "Awarding the pot…", payoutStart, tail, () => awardCeremony(table));
+      cue(table.street, "正在分配底池…", payoutStart, tail, () => awardCeremony(table));
     }
     // Status and network updates may rebuild cards before a flight lands.
     for (const selector of masks.keys()) find(selector)?.classList.add("motion-covered");

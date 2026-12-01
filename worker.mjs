@@ -33,8 +33,9 @@ export default {
         return fail("The room server is unavailable. Try again in a moment.", 503);
       }
     }
-    const asset = assets[pathname === "/" ? "/index.html" : pathname];
-    if (!Object.hasOwn(assets, pathname === "/" ? "/index.html" : pathname) || !["HEAD", "GET"].includes(request.method)) {
+    const entry = pathname === "/" || pathname === "/invite" ? "/index.html" : pathname;
+    const asset = assets[entry];
+    if (!Object.hasOwn(assets, entry) || !["HEAD", "GET"].includes(request.method)) {
       return new Response("Not found", { status: 404 });
     }
     let body = null;
