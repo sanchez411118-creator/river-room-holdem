@@ -163,14 +163,13 @@ html[data-skin="qingyi"] .deal-trail::after {
 }
 .award-portrait {
   position: absolute; inset: 0 auto 0 2%; width: 39%;
-  background: var(--skin-portrait, url("./art/sakura.webp?v=agents")) var(--face-x, var(--portrait-x, 73%)) var(--award-y, 9%) / 185% auto no-repeat;
+  background: var(--skin-portrait, url("./art/sakura.webp?v=agents")) var(--award-x, 50%) var(--award-y, 9%) / var(--award-zoom, 185%) auto no-repeat;
   -webkit-mask-image: linear-gradient(100deg, transparent, #000 9% 74%, transparent 100%);
   mask-image: linear-gradient(100deg, transparent, #000 9% 74%, transparent 100%);
   animation: award-portrait 1240ms cubic-bezier(.16,.74,.26,1) both;
 }
 .award-copy { z-index: 1; margin-left: 42%; width: 49%; min-width: 0; text-shadow: 0 2px 3px #190d2080; }
 .award-host { color: var(--fx-bright); font: 700 clamp(.6rem, .86vw, .71rem)/1.25 var(--sans); letter-spacing: .06em; }
-.award-host::before { content: var(--fx-host) " · "; }
 .award-title {
   margin: 2px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   color: #fff7e8; font: italic 750 clamp(1.2rem, 2.9vw, 2rem)/1.08 var(--sans); letter-spacing: -.035em;
@@ -251,6 +250,20 @@ html[data-skin="qingyi"] .award-particle { top: calc(19% + var(--origin)); width
   25%, 48% { opacity: .92; }
   100% { transform: translate(var(--drift), -38px) rotate(115deg) scale(1.9); opacity: 0; }
 }
+html[data-fx="emblem"] .motion-layer, .award-banner[data-skin] {
+  --fx-ink: var(--back); --fx-dark: var(--skin-deep); --fx-bright: var(--skin-accent); --fx-paper: var(--skin-light);
+}
+html[data-fx="emblem"] .deal-trail::before {
+  height: 3px; background: linear-gradient(90deg, transparent 7%, var(--fx-ink) 32%, var(--fx-bright) 66%, var(--fx-paper) 91%, transparent);
+}
+html[data-fx="emblem"] .deal-trail::after, html[data-fx="emblem"] .trail-fleck, html[data-fx="emblem"] .award-particle {
+  width: 14px; height: 14px; clip-path: none;
+  -webkit-mask: var(--skin-emblem) center / contain no-repeat;
+  mask: var(--skin-emblem) center / contain no-repeat;
+  background: linear-gradient(145deg, var(--fx-paper) 25%, var(--fx-bright) 80%);
+}
+html[data-fx="emblem"] .award-particle { animation-name: award-surf; }
+html[data-fx="emblem"] .award-particle:nth-child(3n+2) { animation-name: award-pulse; }
 @media (max-width: 530px) {
   .award-banner { top: 1%; width: 86%; height: 76px; }
   .award-title { font-size: clamp(1.1rem, 5vw, 1.37rem); }

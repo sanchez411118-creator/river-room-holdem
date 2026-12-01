@@ -1,3 +1,436 @@
+[data-skin], [data-equip] {
+  --face-zoom: 195%; --portrait-x: 50%; --face-x: var(--portrait-x); --face-y: 8%; --host-y: 18%;
+  --award-zoom: 185%; --award-x: var(--face-x); --award-y: 9%;
+  --cloth-pattern: repeating-linear-gradient(var(--suit-angle, 32deg), transparent 0 15px, #eef3ff0a 15px 16px, transparent 16px 27px);
+  --cloth-repeat: auto;
+  --back-pattern: repeating-linear-gradient(var(--suit-angle, 32deg), transparent 0 5px, #f5f1e838 5px 6px, transparent 6px 10px), repeating-linear-gradient(153deg, transparent 0 11px, #f5f1e81f 11px 12px);
+  --back-repeat: auto;
+}
+/* Character palettes */
+[data-skin="nicole"], [data-equip="nicole"] {
+  --skin-portrait: url("./art/nicole.webp"); --skin-emblem: url("./art/nicole.svg");
+  --face-zoom: 310%; --face-x: 80%; --face-y: 7%; --portrait-x: 100%; --host-y: 0%;
+  --award-zoom: 211%; --award-x: 88%; --award-y: 8%;
+  --skin-accent: #ff9dc3; --skin-light: #fbdad7; --skin-deep: #38223d;
+  --skin-base: #191523; --skin-surface: #32273b; --skin-edge: #745b6d;
+  --cloth-lamp: #704463; --cloth-color: #583652; --cloth-shadow: #2d2036;
+  --rail: #3b2f43; --foil: #c0a3a9; --back: #603b58; --suit-angle: 103deg;
+}
+[data-skin="soukaku"], [data-equip="soukaku"] {
+  --skin-portrait: url("./art/soukaku.webp"); --skin-emblem: url("./art/soukaku.svg");
+  --face-zoom: 310%; --face-x: 66%; --face-y: 11%; --portrait-x: 85%; --host-y: 0%;
+  --award-zoom: 211%; --award-x: 71%; --award-y: 12%;
+  --skin-accent: #92e5f0; --skin-light: #e2fff5; --skin-deep: #183747;
+  --skin-base: #0e1d27; --skin-surface: #1e3441; --skin-edge: #57757d;
+  --cloth-lamp: #3a6876; --cloth-color: #2c5362; --cloth-shadow: #172f3d;
+  --rail: #293b49; --foil: #a5c3c1; --back: #305a69; --suit-angle: 103deg;
+}
+[data-skin="lucy"], [data-equip="lucy"] {
+  --skin-portrait: url("./art/lucy.webp"); --skin-emblem: url("./art/lucy.svg");
+  --face-zoom: 310%; --face-x: 62%; --face-y: 17%; --portrait-x: 77%; --host-y: 4%;
+  --award-zoom: 211%; --award-x: 66%; --award-y: 18%;
+  --skin-accent: #f5cb83; --skin-light: #fff0b9; --skin-deep: #492b27;
+  --skin-base: #1f181b; --skin-surface: #3c2d2d; --skin-edge: #816854;
+  --cloth-lamp: #795841; --cloth-color: #654536; --cloth-shadow: #392727;
+  --rail: #453437; --foil: #c8b58d; --back: #6b4b39; --suit-angle: 22deg;
+}
+[data-skin="piper"], [data-equip="piper"] {
+  --skin-portrait: url("./art/piper.webp"); --skin-emblem: url("./art/piper.svg");
+  --face-zoom: 310%; --face-x: 39%; --face-y: 14%; --portrait-x: 25%; --host-y: 0%;
+  --award-zoom: 211%; --award-x: 35%; --award-y: 15%;
+  --skin-accent: #e5cb75; --skin-light: #f9edb5; --skin-deep: #303829;
+  --skin-base: #161d1c; --skin-surface: #2d352f; --skin-edge: #6e7054;
+  --cloth-lamp: #63613e; --cloth-color: #4d5035; --cloth-shadow: #283028;
+  --rail: #373b38; --foil: #bdb78b; --back: #545538; --suit-angle: 76deg;
+}
+[data-skin="burnice"], [data-equip="burnice"] {
+  --skin-portrait: url("./art/burnice.webp"); --skin-emblem: url("./art/burnice.svg");
+  --face-zoom: 310%; --face-x: 59%; --face-y: 8%; --portrait-x: 69%; --host-y: 0%;
+  --award-zoom: 211%; --award-x: 61%; --award-y: 9%;
+  --skin-accent: #ff9a72; --skin-light: #ffe3ab; --skin-deep: #442731;
+  --skin-base: #1e171f; --skin-surface: #392a34; --skin-edge: #7e6157;
+  --cloth-lamp: #784743; --cloth-color: #62393b; --cloth-shadow: #36242e;
+  --rail: #42323c; --foil: #c7ab86; --back: #693e3e; --suit-angle: 76deg;
+}
+[data-skin="caesar"], [data-equip="caesar"] {
+  --skin-portrait: url("./art/caesar.webp"); --skin-emblem: url("./art/caesar.svg");
+  --face-zoom: 310%; --face-x: 65%; --face-y: 12%; --portrait-x: 83%; --host-y: 0%;
+  --award-zoom: 211%; --award-x: 69%; --award-y: 13%;
+  --skin-accent: #c2dfa1; --skin-light: #f9e4ad; --skin-deep: #26372f;
+  --skin-base: #131d1e; --skin-surface: #273432; --skin-edge: #676d56;
+  --cloth-lamp: #52664f; --cloth-color: #3f5241; --cloth-shadow: #212f2c;
+  --rail: #313b3b; --foil: #bab087; --back: #455946; --suit-angle: 76deg;
+}
+[data-skin="zhuyuan"], [data-equip="zhuyuan"] {
+  --skin-portrait: url("./art/zhuyuan.webp"); --skin-emblem: url("./art/zhuyuan.svg");
+  --face-zoom: 310%; --face-x: 53%; --face-y: 4%; --portrait-x: 56%; --host-y: 0%;
+  --award-zoom: 211%; --award-x: 53%; --award-y: 5%;
+  --skin-accent: #8bc5ff; --skin-light: #d7f3ff; --skin-deep: #1a2d48;
+  --skin-base: #0e1927; --skin-surface: #1f2e42; --skin-edge: #556a81;
+  --cloth-lamp: #3a587b; --cloth-color: #2c4565; --cloth-shadow: #19283d;
+  --rail: #2a354a; --foil: #9eb8c8; --back: #314b6d; --suit-angle: 76deg;
+}
+[data-skin="jane"], [data-equip="jane"] {
+  --skin-portrait: url("./art/jane.webp"); --skin-emblem: url("./art/jane.svg");
+  --face-zoom: 310%; --face-x: 48%; --face-y: 0%; --portrait-x: 46%; --host-y: 0%;
+  --award-zoom: 211%; --award-x: 48%; --award-y: 1%;
+  --skin-accent: #ec90a4; --skin-light: #ffe3eb; --skin-deep: #362437;
+  --skin-base: #191621; --skin-surface: #312937; --skin-edge: #745f6f;
+  --cloth-lamp: #694256; --cloth-color: #533548; --cloth-shadow: #2c2232;
+  --rail: #3a3040; --foil: #c3aab5; --back: #5a3a4d; --suit-angle: 103deg;
+}
+[data-skin="astra"], [data-equip="astra"] {
+  --skin-portrait: url("./art/astra.webp"); --skin-emblem: url("./art/astra.svg");
+  --face-zoom: 310%; --face-x: 45%; --face-y: 6%; --portrait-x: 38%; --host-y: 0%;
+  --award-zoom: 211%; --award-x: 43%; --award-y: 7%;
+  --skin-accent: #ff9ca4; --skin-light: #ffe3ad; --skin-deep: #431d31;
+  --skin-base: #1d131f; --skin-surface: #392434; --skin-edge: #7d5a57;
+  --cloth-lamp: #784151; --cloth-color: #613143; --cloth-shadow: #351d2e;
+  --rail: #422c3c; --foil: #c7a888; --back: #693648; --suit-angle: 103deg;
+}
+[data-skin="vivian"], [data-equip="vivian"] {
+  --skin-portrait: url("./art/vivian.webp"); --skin-emblem: url("./art/vivian.svg");
+  --face-zoom: 310%; --face-x: 67%; --face-y: 22%; --portrait-x: 86%; --host-y: 11%;
+  --award-zoom: 211%; --award-x: 71%; --award-y: 23%;
+  --skin-accent: #c8adfc; --skin-light: #f4e5ff; --skin-deep: #342947;
+  --skin-base: #181827; --skin-surface: #2f2c41; --skin-edge: #706380;
+  --cloth-lamp: #5d4e7a; --cloth-color: #4c3e64; --cloth-shadow: #2b253d;
+  --rail: #393349; --foil: #baadc8; --back: #52436b; --suit-angle: 49deg;
+}
+[data-skin="fufu"], [data-equip="fufu"] {
+  --skin-portrait: url("./art/fufu.webp"); --skin-emblem: url("./art/fufu.svg");
+  --face-zoom: 310%; --face-x: 26%; --face-y: 19%; --portrait-x: 0%; --host-y: 6%;
+  --award-zoom: 211%; --award-x: 19%; --award-y: 20%;
+  --skin-accent: #f8ba66; --skin-light: #fff1b9; --skin-deep: #443022;
+  --skin-base: #1e1a1a; --skin-surface: #39302a; --skin-edge: #7e6c51;
+  --cloth-lamp: #765735; --cloth-color: #61462d; --cloth-shadow: #362a23;
+  --rail: #423734; --foil: #c7b78c; --back: #684c30; --suit-angle: 103deg;
+}
+[data-skin="yuzuha"], [data-equip="yuzuha"] {
+  --skin-portrait: url("./art/yuzuha.webp"); --skin-emblem: url("./art/yuzuha.svg");
+  --face-zoom: 310%; --face-x: 55%; --face-y: 21%; --portrait-x: 62%; --host-y: 9%;
+  --award-zoom: 211%; --award-x: 57%; --award-y: 22%;
+  --skin-accent: #ffaba3; --skin-light: #e1f2b4; --skin-deep: #3d2a36;
+  --skin-base: #1b1821; --skin-surface: #352c37; --skin-edge: #70685d;
+  --cloth-lamp: #734e55; --cloth-color: #5c3f47; --cloth-shadow: #312631;
+  --rail: #3e333f; --foil: #b0b68e; --back: #64444c; --suit-angle: 49deg;
+}
+[data-skin="rina"], [data-equip="rina"] {
+  --skin-portrait: url("./art/rina.webp"); --skin-emblem: url("./art/rina.svg");
+  --face-zoom: 310%; --face-x: 37%; --face-y: 9%; --portrait-x: 21%; --host-y: 0%;
+  --award-zoom: 211%; --award-x: 33%; --award-y: 10%;
+  --skin-accent: #e4dcce; --skin-light: #f3ede2; --skin-deep: #3c4249;
+  --skin-base: #1b2128; --skin-surface: #343b43; --skin-edge: #757778;
+  --cloth-lamp: #6b6d6e; --cloth-color: #575b5e; --cloth-shadow: #30373e;
+  --rail: #3e414a; --foil: #bcbab4; --back: #5e6164; --suit-angle: 22deg;
+}
+[data-skin="grace"], [data-equip="grace"] {
+  --skin-portrait: url("./art/grace.webp"); --skin-emblem: url("./art/grace.svg");
+  --face-zoom: 310%; --face-x: 53%; --face-y: 2%; --portrait-x: 56%; --host-y: 0%;
+  --award-zoom: 211%; --award-x: 53%; --award-y: 3%;
+  --skin-accent: #f0968d; --skin-light: #f9d0c6; --skin-deep: #412730;
+  --skin-base: #1d171f; --skin-surface: #382a33; --skin-edge: #7a5b5e;
+  --cloth-lamp: #72464a; --cloth-color: #5d393f; --cloth-shadow: #34242d;
+  --rail: #41323c; --foil: #c29d99; --back: #643d43; --suit-angle: 22deg;
+}
+[data-skin="koleda"], [data-equip="koleda"] {
+  --skin-portrait: url("./art/koleda.webp"); --skin-emblem: url("./art/koleda.svg");
+  --face-zoom: 310%; --face-x: 51%; --face-y: 21%; --portrait-x: 52%; --host-y: 8%;
+  --award-zoom: 211%; --award-x: 51%; --award-y: 21%;
+  --skin-accent: #f09d84; --skin-light: #f9d3c2; --skin-deep: #412a2c;
+  --skin-base: #1d181d; --skin-surface: #382c31; --skin-edge: #7a5e5a;
+  --cloth-lamp: #724a45; --cloth-color: #5d3c3a; --cloth-shadow: #34262a;
+  --rail: #413339; --foil: #c2a095; --back: #64413e; --suit-angle: 22deg;
+}
+[data-skin="soldier11"], [data-equip="soldier11"] {
+  --skin-portrait: url("./art/soldier11.webp"); --skin-emblem: url("./art/soldier11.svg");
+  --face-zoom: 310%; --face-x: 52%; --face-y: 8%; --portrait-x: 54%; --host-y: 0%;
+  --award-zoom: 211%; --award-x: 52%; --award-y: 9%;
+  --skin-accent: #fddb84; --skin-light: #feedc3; --skin-deep: #46422d;
+  --skin-base: #1e211e; --skin-surface: #3b3b31; --skin-edge: #7f775c;
+  --cloth-lamp: #796d45; --cloth-color: #635a3b; --cloth-shadow: #37372b;
+  --rail: #43413a; --foil: #c7ba96; --back: #6b613e; --suit-angle: 22deg;
+}
+[data-skin="yanagi"], [data-equip="yanagi"] {
+  --skin-portrait: url("./art/yanagi.webp"); --skin-emblem: url("./art/yanagi.svg");
+  --face-zoom: 310%; --face-x: 29%; --face-y: 5%; --portrait-x: 4%; --host-y: 0%;
+  --award-zoom: 211%; --award-x: 23%; --award-y: 6%;
+  --skin-accent: #ffd2cb; --skin-light: #ffe9e0; --skin-deep: #473e48;
+  --skin-base: #1f1f27; --skin-surface: #3b3942; --skin-edge: #807377;
+  --cloth-lamp: #7b676d; --cloth-color: #64565d; --cloth-shadow: #38343d;
+  --rail: #443f4a; --foil: #c8b6b2; --back: #6c5c62; --suit-angle: 22deg;
+}
+[data-skin="evelyn"], [data-equip="evelyn"] {
+  --skin-portrait: url("./art/evelyn.webp"); --skin-emblem: url("./art/evelyn.svg");
+  --face-zoom: 310%; --face-x: 60%; --face-y: 2%; --portrait-x: 73%; --host-y: 0%;
+  --award-zoom: 211%; --award-x: 64%; --award-y: 3%;
+  --skin-accent: #bfa7d7; --skin-light: #e4d7e5; --skin-deep: #2e2e4c;
+  --skin-base: #161a29; --skin-surface: #2c2f44; --skin-edge: #66627b;
+  --cloth-lamp: #575073; --cloth-color: #454162; --cloth-shadow: #272940;
+  --rail: #36364c; --foil: #ada4b7; --back: #4b4668; --suit-angle: 103deg;
+}
+[data-skin="soldier0"], [data-equip="soldier0"] {
+  --skin-portrait: url("./art/soldier0.webp"); --skin-emblem: url("./art/soldier0.svg");
+  --face-zoom: 310%; --face-x: 49%; --face-y: 2%; --portrait-x: 48%; --host-y: 0%;
+  --award-zoom: 211%; --award-x: 49%; --award-y: 3%;
+  --skin-accent: #f4c587; --skin-light: #fae4c4; --skin-deep: #43392e;
+  --skin-base: #1d1d1e; --skin-surface: #393632; --skin-edge: #7c6e5c;
+  --cloth-lamp: #756047; --cloth-color: #5f4f3c; --cloth-shadow: #35302c;
+  --rail: #423c3b; --foil: #c3b197; --back: #665540; --suit-angle: 22deg;
+}
+[data-skin="pulchra"], [data-equip="pulchra"] {
+  --skin-portrait: url("./art/pulchra.webp"); --skin-emblem: url("./art/pulchra.svg");
+  --face-zoom: 310%; --face-x: 53%; --face-y: 16%; --portrait-x: 56%; --host-y: 2%;
+  --award-zoom: 211%; --award-x: 53%; --award-y: 17%;
+  --skin-accent: #f0d8b3; --skin-light: #f9ecd6; --skin-deep: #41413f;
+  --skin-base: #1d2024; --skin-surface: #383b3c; --skin-edge: #7a766e;
+  --cloth-lamp: #726b5f; --cloth-color: #5d5952; --cloth-shadow: #343637;
+  --rail: #414144; --foil: #c2b9a9; --back: #645f56; --suit-angle: 49deg;
+}
+[data-skin="trigger"], [data-equip="trigger"] {
+  --skin-portrait: url("./art/trigger.webp"); --skin-emblem: url("./art/trigger.svg");
+  --face-zoom: 310%; --face-x: 44%; --face-y: 2%; --portrait-x: 36%; --host-y: 0%;
+  --award-zoom: 211%; --award-x: 42%; --award-y: 3%;
+  --skin-accent: #f3e497; --skin-light: #faf1ca; --skin-deep: #424534;
+  --skin-base: #1d2220; --skin-surface: #383d36; --skin-edge: #7b7a62;
+  --cloth-lamp: #747250; --cloth-color: #5e5e44; --cloth-shadow: #343930;
+  --rail: #41433e; --foil: #c3bd9d; --back: #656548; --suit-angle: 76deg;
+}
+[data-skin="yixuan"], [data-equip="yixuan"] {
+  --skin-portrait: url("./art/yixuan.webp"); --skin-emblem: url("./art/yixuan.svg");
+  --face-zoom: 310%; --face-x: 48%; --face-y: 12%; --portrait-x: 46%; --host-y: 0%;
+  --award-zoom: 211%; --award-x: 48%; --award-y: 13%;
+  --skin-accent: #ffd78d; --skin-light: #ffecc6; --skin-deep: #474030;
+  --skin-base: #1f201f; --skin-surface: #3b3a33; --skin-edge: #80755e;
+  --cloth-lamp: #7b6a4a; --cloth-color: #64583f; --cloth-shadow: #38352d;
+  --rail: #44403c; --foil: #c8b899; --back: #6c5e43; --suit-angle: 76deg;
+}
+[data-skin="alice"], [data-equip="alice"] {
+  --skin-portrait: url("./art/alice.webp"); --skin-emblem: url("./art/alice.svg");
+  --face-zoom: 310%; --face-x: 41%; --face-y: 3%; --portrait-x: 31%; --host-y: 0%;
+  --award-zoom: 211%; --award-x: 39%; --award-y: 4%;
+  --skin-accent: #ffcec1; --skin-light: #ffe7dc; --skin-deep: #473d44;
+  --skin-base: #1f1f26; --skin-surface: #3b383f; --skin-edge: #807273;
+  --cloth-lamp: #7b6667; --cloth-color: #645458; --cloth-shadow: #38333b;
+  --rail: #443e47; --foil: #c8b4ae; --back: #6c5a5d; --suit-angle: 22deg;
+}
+[data-skin="seed"], [data-equip="seed"] {
+  --skin-portrait: url("./art/seed.webp"); --skin-emblem: url("./art/seed.svg");
+  --face-zoom: 430%; --face-x: 51%; --face-y: 29%; --portrait-x: 52%; --host-y: 18%;
+  --award-zoom: 292%; --award-x: 51%; --award-y: 30%;
+  --skin-accent: #d1eaec; --skin-light: #ecf3ee; --skin-deep: #354855;
+  --skin-base: #18232c; --skin-surface: #303f4a; --skin-edge: #6e7d84;
+  --cloth-lamp: #61757f; --cloth-color: #4e626d; --cloth-shadow: #2b3b46;
+  --rail: #3a4551; --foil: #b5c0c0; --back: #546873; --suit-angle: 49deg;
+}
+[data-skin="orphie"], [data-equip="orphie"] {
+  --skin-portrait: url("./art/orphie.webp"); --skin-emblem: url("./art/orphie.svg");
+  --face-zoom: 310%; --face-x: 19%; --face-y: 12%; --portrait-x: 0%; --host-y: 0%;
+  --award-zoom: 211%; --award-x: 10%; --award-y: 13%;
+  --skin-accent: #f5a889; --skin-light: #fbd8c4; --skin-deep: #432e2e;
+  --skin-base: #1d1a1e; --skin-surface: #392f32; --skin-edge: #7c635c;
+  --cloth-lamp: #755047; --cloth-color: #5f423d; --cloth-shadow: #35292c;
+  --rail: #42363b; --foil: #c4a597; --back: #674640; --suit-angle: 49deg;
+}
+[data-skin="lucia"], [data-equip="lucia"] {
+  --skin-portrait: url("./art/lucia.webp"); --skin-emblem: url("./art/lucia.svg");
+  --face-zoom: 310%; --face-x: 35%; --face-y: 9%; --portrait-x: 17%; --host-y: 0%;
+  --award-zoom: 211%; --award-x: 31%; --award-y: 10%;
+  --skin-accent: #9dbbba; --skin-light: #d6e0d9; --skin-deep: #213641;
+  --skin-base: #111c25; --skin-surface: #24343e; --skin-edge: #596b70;
+  --cloth-lamp: #445b63; --cloth-color: #354b54; --cloth-shadow: #1e2e39;
+  --rail: #2e3a46; --foil: #a0adab; --back: #3a5159; --suit-angle: 49deg;
+}
+[data-skin="yidhari"], [data-equip="yidhari"] {
+  --skin-portrait: url("./art/yidhari.webp"); --skin-emblem: url("./art/yidhari.svg");
+  --face-zoom: 310%; --face-x: 39%; --face-y: 3%; --portrait-x: 25%; --host-y: 0%;
+  --award-zoom: 211%; --award-x: 35%; --award-y: 4%;
+  --skin-accent: #c6a8c8; --skin-light: #e7d8df; --skin-deep: #312e46;
+  --skin-base: #171a27; --skin-surface: #2e2f41; --skin-edge: #696375;
+  --cloth-lamp: #5b506a; --cloth-color: #49425b; --cloth-shadow: #29293c;
+  --rail: #373649; --foil: #b0a5b1; --back: #4f4660; --suit-angle: 49deg;
+}
+[data-skin="dialyn"], [data-equip="dialyn"] {
+  --skin-portrait: url("./art/dialyn.webp"); --skin-emblem: url("./art/dialyn.svg");
+  --face-zoom: 310%; --face-x: 47%; --face-y: 8%; --portrait-x: 44%; --host-y: 0%;
+  --award-zoom: 211%; --award-x: 47%; --award-y: 9%;
+  --skin-accent: #a5d4c5; --skin-light: #d9eade; --skin-deep: #243f46;
+  --skin-base: #122027; --skin-surface: #263941; --skin-edge: #5c7475;
+  --cloth-lamp: #48696a; --cloth-color: #39575a; --cloth-shadow: #20343c;
+  --rail: #303f49; --foil: #a3b7b0; --back: #3e5d5f; --suit-angle: 76deg;
+}
+[data-skin="zhao"], [data-equip="zhao"] {
+  --skin-portrait: url("./art/zhao.webp"); --skin-emblem: url("./art/zhao.svg");
+  --face-zoom: 310%; --face-x: 32%; --face-y: 31%; --portrait-x: 12%; --host-y: 23%;
+  --award-zoom: 211%; --award-x: 27%; --award-y: 32%;
+  --skin-accent: #fed3cc; --skin-light: #ffeae1; --skin-deep: #463f48;
+  --skin-base: #1e2027; --skin-surface: #3b3942; --skin-edge: #7f7477;
+  --cloth-lamp: #7a686d; --cloth-color: #63575d; --cloth-shadow: #37343d;
+  --rail: #433f4a; --foil: #c8b7b3; --back: #6b5d62; --suit-angle: 76deg;
+}
+[data-skin="yeshunguang"], [data-equip="yeshunguang"] {
+  --skin-portrait: url("./art/yeshunguang.webp"); --skin-emblem: url("./art/yeshunguang.svg");
+  --face-zoom: 310%; --face-x: 50%; --face-y: 9%; --portrait-x: 50%; --host-y: 0%;
+  --award-zoom: 211%; --award-x: 50%; --award-y: 10%;
+  --skin-accent: #ea8c7f; --skin-light: #f6ccc0; --skin-deep: #3f232a;
+  --skin-base: #1c161d; --skin-surface: #36282f; --skin-edge: #785758;
+  --cloth-lamp: #6f4042; --cloth-color: #5a3438; --cloth-shadow: #322129;
+  --rail: #3f2f38; --foil: #bf9993; --back: #61383b; --suit-angle: 76deg;
+}
+[data-skin="sunna"], [data-equip="sunna"] {
+  --skin-portrait: url("./art/sunna.webp"); --skin-emblem: url("./art/sunna.svg");
+  --face-zoom: 310%; --face-x: 55%; --face-y: 9%; --portrait-x: 62%; --host-y: 0%;
+  --award-zoom: 211%; --award-x: 57%; --award-y: 10%;
+  --skin-accent: #a0eddd; --skin-light: #d7f5e8; --skin-deep: #22494f;
+  --skin-base: #11232a; --skin-surface: #244046; --skin-edge: #5a7e7e;
+  --cloth-lamp: #457777; --cloth-color: #366366; --cloth-shadow: #1e3b42;
+  --rail: #2f454e; --foil: #a1c1ba; --back: #3b6a6b; --suit-angle: 103deg;
+}
+[data-skin="aria"], [data-equip="aria"] {
+  --skin-portrait: url("./art/aria.webp"); --skin-emblem: url("./art/aria.svg");
+  --face-zoom: 310%; --face-x: 76%; --face-y: 6%; --portrait-x: 100%; --host-y: 0%;
+  --award-zoom: 211%; --award-x: 83%; --award-y: 7%;
+  --skin-accent: #ffd3d8; --skin-light: #ffeae6; --skin-deep: #473f4d;
+  --skin-base: #1f2029; --skin-surface: #3b3945; --skin-edge: #80747c;
+  --cloth-lamp: #7b6874; --cloth-color: #645763; --cloth-shadow: #383441;
+  --rail: #443f4d; --foil: #c8b7b8; --back: #6c5d69; --suit-angle: 22deg;
+}
+[data-skin="nangongyu"], [data-equip="nangongyu"] {
+  --skin-portrait: url("./art/nangongyu.webp"); --skin-emblem: url("./art/nangongyu.svg");
+  --face-zoom: 310%; --face-x: 76%; --face-y: 12%; --portrait-x: 100%; --host-y: 0%;
+  --award-zoom: 211%; --award-x: 84%; --award-y: 13%;
+  --skin-accent: #ddc7f5; --skin-light: #f1e5f2; --skin-deep: #3a3a58;
+  --skin-base: #1a1e2d; --skin-surface: #33364c; --skin-edge: #736f88;
+  --cloth-lamp: #686184; --cloth-color: #545171; --cloth-shadow: #2f3148;
+  --rail: #3d3d53; --foil: #bab2c4; --back: #5b5677; --suit-angle: 22deg;
+}
+[data-skin="cissia"], [data-equip="cissia"] {
+  --skin-portrait: url("./art/cissia.webp"); --skin-emblem: url("./art/cissia.svg");
+  --face-zoom: 310%; --face-x: 65%; --face-y: 10%; --portrait-x: 83%; --host-y: 0%;
+  --award-zoom: 211%; --award-x: 69%; --award-y: 11%;
+  --skin-accent: #f986a2; --skin-light: #fcc9cf; --skin-deep: #442138;
+  --skin-base: #1e1522; --skin-surface: #392738; --skin-edge: #7d5567;
+  --cloth-lamp: #773d56; --cloth-color: #613149; --cloth-shadow: #362032;
+  --rail: #422e40; --foil: #c597a2; --back: #68354d; --suit-angle: 22deg;
+}
+[data-skin="promeia"], [data-equip="promeia"] {
+  --skin-portrait: url("./art/promeia.webp"); --skin-emblem: url("./art/promeia.svg");
+  --face-zoom: 310%; --face-x: 48%; --face-y: 0%; --portrait-x: 46%; --host-y: 0%;
+  --award-zoom: 211%; --award-x: 48%; --award-y: 1%;
+  --skin-accent: #cbc1ee; --skin-light: #e9e2ef; --skin-deep: #333855;
+  --skin-base: #171d2c; --skin-surface: #2f354a; --skin-edge: #6b6d85;
+  --cloth-lamp: #5e5e80; --cloth-color: #4b4e6d; --cloth-shadow: #2a3046;
+  --rail: #383b51; --foil: #b2afc1; --back: #515374; --suit-angle: 22deg;
+}
+[data-skin="velina"], [data-equip="velina"] {
+  --skin-portrait: url("./art/velina.webp"); --skin-emblem: url("./art/velina.svg");
+  --face-zoom: 310%; --face-x: 51%; --face-y: 10%; --portrait-x: 52%; --host-y: 0%;
+  --award-zoom: 211%; --award-x: 51%; --award-y: 10%;
+  --skin-accent: #a7aed0; --skin-light: #dadae2; --skin-deep: #25304a;
+  --skin-base: #121a28; --skin-surface: #263043; --skin-edge: #5d6579;
+  --cloth-lamp: #495370; --cloth-color: #3a445f; --cloth-shadow: #202a3f;
+  --rail: #30374b; --foil: #a4a7b4; --back: #3f4965; --suit-angle: 49deg;
+}
+[data-skin="norma"], [data-equip="norma"] {
+  --skin-portrait: url("./art/norma.webp"); --skin-emblem: url("./art/norma.svg");
+  --face-zoom: 310%; --face-x: 32%; --face-y: 19%; --portrait-x: 12%; --host-y: 6%;
+  --award-zoom: 211%; --award-x: 27%; --award-y: 20%;
+  --skin-accent: #8cb9d9; --skin-light: #cfdfe6; --skin-deep: #1a354d;
+  --skin-base: #0e1c29; --skin-surface: #1f3345; --skin-edge: #526a7c;
+  --cloth-lamp: #3a5a74; --cloth-color: #2c4a63; --cloth-shadow: #192e41;
+  --rail: #2a3a4d; --foil: #99acb8; --back: #314f69; --suit-angle: 76deg;
+}
+[data-skin="remielle"], [data-equip="remielle"] {
+  --skin-portrait: url("./art/remielle.webp"); --skin-emblem: url("./art/remielle.svg");
+  --face-zoom: 520%; --face-x: 44%; --face-y: 26%; --portrait-x: 35%; --host-y: 11%;
+  --award-zoom: 354%; --award-x: 43%; --award-y: 26%;
+  --skin-accent: #ffbdcf; --skin-light: #ffe0e2; --skin-deep: #473649;
+  --skin-base: #1f1c28; --skin-surface: #3b3443; --skin-edge: #806b78;
+  --cloth-lamp: #7b5c6f; --cloth-color: #644c5e; --cloth-shadow: #382e3e;
+  --rail: #443a4a; --foil: #c8adb4; --back: #6c5164; --suit-angle: 76deg;
+}
+[data-skin="sigrid"], [data-equip="sigrid"] {
+  --skin-portrait: url("./art/sigrid.webp"); --skin-emblem: url("./art/sigrid.svg");
+  --face-zoom: 310%; --face-x: 24%; --face-y: 13%; --portrait-x: 0%; --host-y: 0%;
+  --award-zoom: 211%; --award-x: 17%; --award-y: 14%;
+  --skin-accent: #93b1e7; --skin-light: #d1dbec; --skin-deep: #1d3253;
+  --skin-base: #101b2b; --skin-surface: #213149; --skin-edge: #556682;
+  --cloth-lamp: #3e567c; --cloth-color: #30466b; --cloth-shadow: #1b2b45;
+  --rail: #2c3850; --foil: #9ba8be; --back: #354b71; --suit-angle: 49deg;
+}
+[data-skin="claret"], [data-equip="claret"] {
+  --skin-portrait: url("./art/claret.webp"); --skin-emblem: url("./art/claret.svg");
+  --face-zoom: 310%; --face-x: 74%; --face-y: 19%; --portrait-x: 100%; --host-y: 6%;
+  --award-zoom: 211%; --award-x: 81%; --award-y: 19%;
+  --skin-accent: #d97c7d; --skin-light: #efc5bf; --skin-deep: #381d2a;
+  --skin-base: #19131d; --skin-surface: #32242f; --skin-edge: #715158;
+  --cloth-lamp: #653841; --cloth-color: #522c37; --cloth-shadow: #2d1d29;
+  --rail: #3b2c38; --foil: #b89392; --back: #58303b; --suit-angle: 103deg;
+}
+[data-skin="roxy"], [data-equip="roxy"] {
+  --skin-portrait: url("./art/roxy.webp"); --skin-emblem: url("./art/roxy.svg");
+  --face-zoom: 320%; --face-x: 47%; --face-y: 4%; --portrait-x: 44%; --host-y: 0%;
+  --award-zoom: 218%; --award-x: 47%; --award-y: 5%;
+  --skin-accent: #89cdbe; --skin-light: #cde7db; --skin-deep: #193c43;
+  --skin-base: #0e1f26; --skin-surface: #1f373f; --skin-edge: #517172;
+  --cloth-lamp: #386565; --cloth-color: #2b5357; --cloth-shadow: #18323a;
+  --rail: #293e47; --foil: #97b4ad; --back: #2f595c; --suit-angle: 103deg;
+}
+[data-skin="phoenix"], [data-equip="phoenix"] {
+  --skin-portrait: url("./art/phoenix.webp"); --skin-emblem: url("./art/phoenix.svg");
+  --face-zoom: 310%; --face-x: 26%; --face-y: 14%; --portrait-x: 0%; --host-y: 0%;
+  --award-zoom: 211%; --award-x: 19%; --award-y: 15%;
+  --skin-accent: #ea9077; --skin-light: #f6cebd; --skin-deep: #3f2527;
+  --skin-base: #1c161b; --skin-surface: #36292d; --skin-edge: #785956;
+  --cloth-lamp: #6f433d; --cloth-color: #5a3634; --cloth-shadow: #322327;
+  --rail: #3f3037; --foil: #bf9b90; --back: #613a37; --suit-angle: 103deg;
+}
+[data-skin="sunbringer"], [data-equip="sunbringer"] {
+  --skin-portrait: url("./art/sunbringer.webp"); --skin-emblem: url("./art/sunbringer.svg");
+  --face-zoom: 580%; --face-x: 51%; --face-y: 28%; --portrait-x: 54%; --host-y: 14%;
+  --award-zoom: 394%; --award-x: 52%; --award-y: 28%;
+  --skin-accent: #8e99c6; --skin-light: #cfd1de; --skin-deep: #1b2846;
+  --skin-base: #0f1727; --skin-surface: #202b41; --skin-edge: #535c75;
+  --cloth-lamp: #3b486a; --cloth-color: #2d3a5a; --cloth-shadow: #19253c;
+  --rail: #2b3249; --foil: #999eb0; --back: #323f60; --suit-angle: 103deg;
+}
+[data-skin="kafka"], [data-equip="kafka"] {
+  --skin-portrait: url("./art/kafka.webp"); --skin-emblem: url("./art/kafka.svg");
+  --face-zoom: 400%; --face-x: 52%; --face-y: 15%; --portrait-x: 54%; --host-y: 0%;
+  --award-zoom: 272%; --award-x: 52%; --award-y: 16%;
+  --skin-accent: #ed7faa; --skin-light: #f7c6d3; --skin-deep: #401e3b;
+  --skin-base: #1c1423; --skin-surface: #37253a; --skin-edge: #79526a;
+  --cloth-lamp: #70395a; --cloth-color: #5c2e4d; --cloth-shadow: #331e34;
+  --rail: #402c42; --foil: #c094a5; --back: #633151; --suit-angle: 103deg;
+}
+[data-skin="robin"], [data-equip="robin"] {
+  --skin-portrait: url("./art/robin.webp"); --skin-emblem: url("./art/robin.svg");
+  --face-zoom: 320%; --face-x: 57%; --face-y: 9%; --portrait-x: 65%; --host-y: 0%;
+  --award-zoom: 218%; --award-x: 59%; --award-y: 10%;
+  --skin-accent: #d4cbed; --skin-light: #ede7ef; --skin-deep: #363c55;
+  --skin-base: #191f2c; --skin-surface: #31374a; --skin-edge: #6f7185;
+  --cloth-lamp: #626480; --cloth-color: #4f536d; --cloth-shadow: #2c3246;
+  --rail: #3a3e51; --foil: #b6b4c1; --back: #565973; --suit-angle: 103deg;
+}
+[data-skin="cecilia"], [data-equip="cecilia"] {
+  --skin-portrait: url("./art/cecilia.webp"); --skin-emblem: url("./art/cecilia.svg");
+  --face-zoom: 310%; --face-x: 80%; --face-y: 5%; --portrait-x: 100%; --host-y: 0%;
+  --award-zoom: 211%; --award-x: 88%; --award-y: 6%;
+  --skin-accent: #bbdceb; --skin-light: #e2edee; --skin-deep: #2d4254;
+  --skin-base: #15212c; --skin-surface: #2b3b49; --skin-edge: #657784;
+  --cloth-lamp: #556d7e; --cloth-color: #445b6c; --cloth-shadow: #263746;
+  --rail: #354151; --foil: #acbac0; --back: #496172; --suit-angle: 76deg;
+}
+[data-skin="hugie"], [data-equip="hugie"] {
+  --skin-portrait: url("./art/hugie.webp"); --skin-emblem: url("./art/hugie.svg");
+  --face-zoom: 310%; --face-x: 46%; --face-y: 6%; --portrait-x: 42%; --host-y: 0%;
+  --award-zoom: 211%; --award-x: 45%; --award-y: 7%;
+  --skin-accent: #d899d1; --skin-light: #eed1e3; --skin-deep: #38284a;
+  --skin-base: #191728; --skin-surface: #322b43; --skin-edge: #705c79;
+  --cloth-lamp: #654870; --cloth-color: #523a60; --cloth-shadow: #2d253f;
+  --rail: #3b324b; --foil: #b79eb5; --back: #583f65; --suit-angle: 22deg;
+}
+/* End character palettes */
 [data-skin="sakura"], [data-equip="sakura"] {
   --skin-portrait: url("./art/sakura.webp?v=agents");
   --portrait-x: 73%;
@@ -196,7 +629,7 @@ h1 em { color: var(--skin-light); }
   .game-layout { grid-template-areas: "host" "game" "info"; grid-template-rows: auto auto auto; gap: 11px; }
   .host-card { height: 86px; border-radius: 10px; }
   .host-card::after { display: none; }
-  .host-portrait { width: 114px; background-size: 196% auto; background-position: var(--face-x, var(--portrait-x)) var(--face-y, 8%); }
+  .host-portrait { width: 114px; background-size: var(--face-zoom) auto; background-position: var(--face-x, var(--portrait-x)) var(--face-y, 8%); }
   .host-card::before { left: 0; width: 114px; background: linear-gradient(90deg, transparent 76%, var(--skin-deep)); }
   .host-caption { left: 118px; top: 50%; bottom: auto; transform: translateY(-50%); gap: 1px; }
   #host-name { font-size: 1.18rem; }
@@ -243,7 +676,7 @@ h1 em { color: var(--skin-light); }
 #action-clock { white-space: nowrap; border-radius: 14px; color: #eee3c9; background: #39392f; padding: 3px 8px; font-size: .74rem; font-weight: 650; font-variant-numeric: tabular-nums; }
 #action-clock.urgent { color: #ffe3d2; background: #6b382f; }
 .settlement { max-height: 5em; overflow-y: auto; line-height: 1.45; font-size: .8rem; color: var(--skin-light); }
-.seat-portrait { display: block; flex: none; width: 27px; height: 30px; border-radius: 6px; border: 1px solid var(--skin-edge); background: var(--skin-deep) var(--skin-portrait) var(--face-x, var(--portrait-x)) var(--face-y, 8%) / 195% auto no-repeat; }
+.seat-portrait { display: block; flex: none; width: 27px; height: 30px; border-radius: 6px; border: 1px solid var(--skin-edge); background: var(--skin-deep) var(--skin-portrait) var(--face-x, var(--portrait-x)) var(--face-y, 8%) / var(--face-zoom) auto no-repeat; }
 .seat.folded .seat-portrait { filter: saturate(.5); }
 .seat .nameplate { gap: 5px; }
 .hero .nameplate { padding-left: 4px; }
@@ -392,4 +825,101 @@ html[data-light-motion] .host-portrait, html[data-light-motion] .look-art { tran
 }
 @media (max-width: 590px) and (orientation: portrait) {
   .cloth-ink::before { inset: 16% -6% 14% 22%; background-position: center 10%; opacity: .21; }
+}
+
+/* Keep the filters, current character and return action visible while browsing the collection. */
+#skins-dialog {
+  width: min(1120px, calc(100% - 28px));
+  max-width: calc(100% - 10px);
+  height: min(840px, calc(100vh - 26px)); height: min(840px, calc(100dvh - 26px));
+  max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px);
+  padding: clamp(12px, 2vw, 24px);
+}
+#skins-dialog[open] { grid-template-rows: auto auto minmax(0, 1fr) auto auto; gap: 8px; }
+.collection-header h2 { font-size: clamp(1.25rem, 3vw, 1.85rem); }
+#skins-close { min-width: 44px; min-height: 44px; line-height: 1; }
+.wardrobe-filters { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(8rem, 1fr); gap: 8px; }
+.wardrobe-search, .wardrobe-select { position: relative; display: block; min-width: 0; }
+.wardrobe-search::before { content: ""; position: absolute; left: 13px; top: 15px; width: 10px; height: 10px; border: 1.6px solid #ccd4d2; border-radius: 50%; pointer-events: none; }
+.wardrobe-search::after { content: ""; position: absolute; left: 23px; top: 26px; width: 6px; height: 1.5px; transform: rotate(45deg); background: #ccd4d2; pointer-events: none; }
+.wardrobe-select::after { content: ""; position: absolute; top: 17px; right: 13px; width: 6px; height: 6px; border: solid #dbe4df; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); pointer-events: none; }
+.wardrobe-filters input, .wardrobe-filters select {
+  appearance: none; -webkit-appearance: none; width: 100%; min-width: 0; height: 44px;
+  margin: 0; border: 1px solid var(--skin-edge); border-radius: 6px; background: var(--skin-deep); color: #fbfbf6;
+  font: 500 .92rem/1.25 var(--sans);
+}
+.wardrobe-filters input { padding: 0 9px 0 35px; }
+.wardrobe-filters input::placeholder { color: #c0cbc8; }
+.wardrobe-filters select { padding: 0 28px 0 10px; }
+#skins-dialog :focus-visible { outline: 2px solid var(--skin-light); outline-offset: 1px; }
+.skin-gallery {
+  --page-size: 12; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr);
+  grid-template-rows: repeat(2, minmax(0, 1fr)); align-content: stretch; padding: 4px; margin: 0 -4px;
+}
+.skin-option { grid-template-rows: minmax(0, 1fr) auto; align-content: stretch; padding: 0; }
+.look-art {
+  width: 100%; height: 100%; min-height: 0; object-fit: contain; object-position: center;
+  aspect-ratio: auto; background: linear-gradient(135deg, var(--skin-surface), var(--skin-deep) 45%, var(--back));
+}
+.look-info { padding: 7px 8px 8px; gap: 3px; }
+.look-name, .look-sub { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.look-name { font: 700 clamp(.88rem, 1.4vw, 1.06rem)/1.24 var(--sans); }
+.look-sub { font-size: .75rem; }
+#skin-empty { align-self: center; text-align: center; margin: 0; color: #d6e1dc; }
+#skin-clear { display: block; margin: .6rem auto 0; min-height: 44px; }
+.wardrobe-pages { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.wardrobe-pages button { min-height: 44px; padding: 0 11px; white-space: nowrap; }
+.wardrobe-pages button:disabled { opacity: .35; }
+#skin-pages { min-width: 6.4em; font: 550 .86rem/1.3 var(--sans); text-align: center; color: #d0d9d6; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.collection-footer { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; border-top: 1px solid var(--skin-edge); padding-top: 8px; }
+.equipped-skin { grid-column: 2; grid-row: 1; display: flex; align-items: center; justify-content: space-between; min-width: 0; gap: 8px; }
+#skin-current {
+  flex: 1 1 auto; display: inline-flex; align-items: center; gap: 8px; text-align: left; min-width: 0; min-height: 44px; padding: 0;
+  background: transparent; color: var(--skin-light); border: 0; border-radius: 4px;
+}
+#skin-current > span:last-child { min-width: 0; display: grid; gap: 2px; }
+#skin-current small { font-size: .67rem; line-height: 1.2; color: #b8c2be; }
+#skin-current strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 .95rem/1.35 var(--sans); }
+.equipped-thumb { flex: none; width: 35px; height: 40px; border: 1px solid var(--skin-edge); border-radius: 5px;
+  background: var(--skin-deep) var(--skin-portrait) var(--face-x, var(--portrait-x)) var(--face-y, 8%) / var(--face-zoom) auto no-repeat; }
+#skins-done { min-height: 44px; padding-inline: 15px; white-space: nowrap; }
+.collection-footer .art-links { grid-column: 1; grid-row: 1; gap: 2px 12px; }
+.art-links > * { min-height: 36px; display: inline-flex; align-items: center; }
+@media (min-width: 621px) and (max-width: 940px) {
+  .skin-gallery { --page-size: 8; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 620px) {
+  #skins-dialog { width: calc(100% - 12px); height: calc(100vh - 14px); height: calc(100dvh - 14px); padding: 10px; }
+  #skins-dialog[open] { gap: 5px; }
+  .skin-gallery { --page-size: 6; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .look-info { padding: 6px; gap: 1px; }
+  .look-name { font-size: .88rem; }
+  .look-sub { font-size: .7rem; }
+  .wardrobe-filters { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 6px; }
+  .collection-footer { grid-template-columns: 1fr; gap: 3px; padding-top: 4px; }
+  .equipped-skin { grid-column: 1; grid-row: 1; }
+  .collection-footer .art-links { grid-row: 2; justify-content: space-between; gap: 2px 4px; color: #d7ddd8; font-size: .77rem; line-height: 1.1; }
+  .collection-footer .art-links > * { min-height: 36px; margin: 0; white-space: nowrap; }
+  .collection-footer .art-links input { margin: 0 4px 0 0; }
+}
+@media (max-width: 440px) {
+  .skin-gallery { --page-size: 4; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (orientation: landscape) and (max-height: 555px) {
+  #skins-dialog { height: calc(100vh - 8px); height: calc(100dvh - 8px); padding: 6px 10px; }
+  #skins-dialog[open] { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0,1fr) auto; gap: 4px 10px; }
+  .collection-header { grid-column: 2; grid-row: 1; gap: 4px; }
+  .collection-header h2 { font-size: 1rem; }
+  .collection-header h2 span { display: none; }
+  .wardrobe-filters { grid-column: 1; grid-row: 1; }
+  .skin-gallery, #skin-empty { grid-column: 1 / -1; grid-row: 2; }
+  .skin-gallery { --page-size: 5; grid-template-columns: repeat(5,minmax(0,1fr)); grid-template-rows: minmax(0,1fr); }
+  .wardrobe-pages { grid-column: 2; grid-row: 3; gap: 3px; }
+  .wardrobe-pages button { padding-inline: 8px; }
+  #skin-pages { min-width: auto; font-size: .72rem; }
+  .collection-footer { grid-column: 1; grid-row: 3; padding: 0; border: 0; gap: 2px; }
+  .equipped-skin { grid-column: 1; }
+  .collection-footer .art-links { grid-column: 2; grid-row: 1; justify-content: center; gap: 0 5px; font-size: .68rem; }
+  .collection-footer .art-links > * { min-height: 24px; }
+  .equipped-thumb { display: none; }
 }

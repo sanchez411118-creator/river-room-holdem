@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createMemoryRooms, handleRooms } from "./rooms.mjs";
+import { SKIN_IDS } from "./roster.mjs";
+import { tournamentLooks } from "./seat-looks.mjs";
 
 function client(storage) {
   return async (path, token, data) => {
@@ -12,6 +14,37 @@ function client(storage) {
     return { status: res.status, ...await res.json() };
   };
 }
+
+test("every wardrobe character syncs to another player without touching the current hand", async () => {
+  const call = client(createMemoryRooms());
+  const host = await call("", null, { name: "A", seatCount: 2, fillBots: false });
+  const path = "/" + host.code;
+  const guest = await call(path + "/join", null, { name: "B", skin: SKIN_IDS[0] });
+  const start = await call(path + "/start", host.token, {revision:guest.revision});
+  for (const skin of SKIN_IDS) {
+    const chosen = await call(path + "/skin", guest.token, {skin});
+    assert.equal(chosen.status, 200);
+    const watching = await call(path, host.token);
+    assert.equal(watching.seats[1].skin, skin);
+    assert.equal(watching.actor, start.actor);
+    assert.equal(watching.deadline, start.deadline);
+    assert.equal(watching.pot, start.pot);
+    assert.deepEqual(watching.seats[0].cards, start.seats[0].cards);
+    assert.deepEqual(watching.seats[1].cards, ["back", "back"]);
+  }
+});
+
+test("a tournament keeps its cast on reconnect and different tables draw from the whole wardrobe", () => {
+  assert.deepEqual(tournamentLooks("ROOM/1"), tournamentLooks("ROOM/1"));
+  assert.notDeepEqual(tournamentLooks("ROOM/1"), tournamentLooks("ROOM/2"));
+  const seen = new Set();
+  for (let n=0; n<150; n++) {
+    const seats = tournamentLooks("training/" + n).slice(1, 10);
+    assert.equal(new Set(seats).size, seats.length);
+    seats.forEach(skin => seen.add(skin));
+  }
+  assert.deepEqual(seen, new Set(SKIN_IDS));
+});
 
 test("concurrent retries recover one room and seat; returning players see only their own cards", async () => {
   const store = createMemoryRooms(), call = client(store);

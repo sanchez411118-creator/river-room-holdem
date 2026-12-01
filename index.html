@@ -9,9 +9,9 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60'%3E%3Crect width='60' height='60' rx='13' fill='%23141c15'/%3E%3Ctext x='30' y='43' text-anchor='middle' font-size='42' fill='%23e1b873'%3E%E2%99%A0%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="./room.css">
   <link rel="stylesheet" href="./journal.css">
-  <link rel="stylesheet" href="./motion.css?v=table4">
-  <link rel="stylesheet" href="./skins.css?v=table4">
-  <script type="module" src="./room.mjs?v=table4"></script>
+  <link rel="stylesheet" href="./motion.css?v=roster">
+  <link rel="stylesheet" href="./skins.css?v=roster">
+  <script type="module" src="./room.mjs?v=roster"></script>
 </head>
 <body>
   <header class="site-header">
@@ -155,47 +155,35 @@
       <h2 id="skins-title" lang="zh-CN"><span>绝区零</span> <em>角色装扮</em></h2>
       <button type="button" class="outline" id="skins-close" aria-label="关闭装扮">×</button>
     </div>
-    <div class="skin-gallery" role="group" aria-label="选择角色">
-      <button type="button" class="skin-option" data-equip="sakura" data-original="https://fastcdn.hoyoverse.com/content-v2/nap/102477/b2fb8efc534c5eaa2206ccfee19971f9_587151823061469836.png" aria-pressed="true">
-        <span class="look-art" aria-hidden="true"></span><span class="skin-check" aria-hidden="true"></span>
-        <span class="look-info"><strong class="look-name" lang="zh-CN">可琳·威克斯</strong><span class="look-sub"><span class="look-english">Corin</span> · <span lang="zh-CN">维多利亚家政</span></span></span>
+    <div class="wardrobe-filters">
+      <label class="wardrobe-search"><span class="sr-only">搜索角色或阵营</span><input id="skin-search" type="search" autocomplete="off" enterkeyhint="search" placeholder="搜索角色或阵营"></label>
+      <label class="wardrobe-select"><span class="sr-only">按阵营筛选</span><select id="skin-faction"><option value="">全部阵营</option></select></label>
+    </div>
+    <div class="skin-gallery" id="skin-gallery" role="group" aria-label="选择角色"></div>
+    <template id="skin-template">
+      <button type="button" class="skin-option" aria-pressed="false">
+        <img class="look-art" width="400" height="600" loading="lazy" decoding="async" alt=""><span class="skin-check" aria-hidden="true"></span>
+        <span class="look-info"><strong class="look-name"></strong><span class="look-sub"></span></span>
         <span class="look-cards" aria-hidden="true"><i></i><i></i></span>
       </button>
-      <button type="button" class="skin-option" data-equip="moon" data-original="https://fastcdn.hoyoverse.com/content-v2/nap/102103/1cf1ab68f06c0d2115ce382e6804e714_3383703376437037229.png" aria-pressed="false">
-        <span class="look-art" aria-hidden="true"></span><span class="skin-check" aria-hidden="true"></span>
-        <span class="look-info"><strong class="look-name" lang="zh-CN">安比·德玛拉</strong><span class="look-sub"><span class="look-english">Anby</span> · <span lang="zh-CN">狡兔屋</span></span></span>
-        <span class="look-cards" aria-hidden="true"><i></i><i></i></span>
-      </button>
-      <button type="button" class="skin-option" data-equip="ember" data-original="https://fastcdn.hoyoverse.com/content-v2/nap/102427/2aaff92fc1ef7183af44bfaf83c436af_4830154317591375669.png" aria-pressed="false">
-        <span class="look-art" aria-hidden="true"></span><span class="skin-check" aria-hidden="true"></span>
-        <span class="look-info"><strong class="look-name" lang="zh-CN">猫宫又奈</strong><span class="look-sub"><span class="look-english">Nekomata</span> · <span lang="zh-CN">狡兔屋</span></span></span>
-        <span class="look-cards" aria-hidden="true"><i></i><i></i></span>
-      </button>
-      <button type="button" class="skin-option" data-equip="ellen" data-original="https://fastcdn.hoyoverse.com/content-v2/nap/113671/59a98a82a886f49c3b1b89bdc77cbb36_21606237077173472.png" aria-pressed="false">
-        <span class="look-art" aria-hidden="true"></span><span class="skin-check" aria-hidden="true"></span>
-        <span class="look-info"><strong class="look-name" lang="zh-CN">艾莲·乔</strong><span class="look-sub"><span class="look-english">Ellen Joe</span> · <span lang="zh-CN">维多利亚家政</span></span></span>
-        <span class="look-cards" aria-hidden="true"><i></i><i></i></span>
-      </button>
-      <button type="button" class="skin-option" data-equip="miyabi" data-original="https://fastcdn.hoyoverse.com/content-v2/nap/103379/a0b6a3fedf5b19a224dad6332f5c9404_8648655379164550438.png" aria-pressed="false">
-        <span class="look-art" aria-hidden="true"></span><span class="skin-check" aria-hidden="true"></span>
-        <span class="look-info"><strong class="look-name" lang="zh-CN">星见雅</strong><span class="look-sub"><span class="look-english">Hoshimi Miyabi</span> · <span lang="zh-CN">对空洞特别行动部第六课</span></span></span>
-        <span class="look-cards" aria-hidden="true"><i></i><i></i></span>
-      </button>
-      <button type="button" class="skin-option" data-equip="qingyi" data-original="https://fastcdn.hoyoverse.com/content-v2/nap/124660/a4a287ed2641a9ebdc8a139cf14c98a9_4627928460942222748.png" aria-pressed="false">
-        <span class="look-art" aria-hidden="true"></span><span class="skin-check" aria-hidden="true"></span>
-        <span class="look-info"><strong class="look-name" lang="zh-CN">青衣</strong><span class="look-sub"><span class="look-english">Qingyi</span> · <span lang="zh-CN">刑侦特勤组</span></span></span>
-        <span class="look-cards" aria-hidden="true"><i></i><i></i></span>
-      </button>
+    </template>
+    <p id="skin-empty" hidden>没有找到符合条件的角色。<button type="button" class="outline" id="skin-clear">清除筛选</button></p>
+    <div class="wardrobe-pages">
+      <button class="outline" type="button" id="skin-prev" aria-label="上一页角色">上一页</button>
+      <span id="skin-pages" aria-live="polite" aria-atomic="true"></span>
+      <button class="outline" type="button" id="skin-next" aria-label="下一页角色">下一页</button>
     </div>
     <div class="collection-footer">
-      <div class="art-links" lang="zh-CN">
+      <div class="equipped-skin">
+        <button type="button" id="skin-current" title="在角色册中定位当前角色"><span class="equipped-thumb" aria-hidden="true"></span><span><small>当前出场</small><strong></strong></span></button>
+        <button class="primary" id="skins-done" type="button">返回牌桌</button>
+      </div>
+      <div class="art-links">
         <label class="motion-choice"><input type="checkbox" id="light-motion"> 精简动画</label>
         <label class="motion-choice"><input type="checkbox" id="effect-sound"> 牌桌音效</label>
-        <a class="art-source" data-art-for="sakura" href="https://fastcdn.hoyoverse.com/content-v2/nap/102477/b2fb8efc534c5eaa2206ccfee19971f9_587151823061469836.png" target="_blank" rel="noopener">可琳 · 看官方全身原画</a>
+        <a class="art-source" data-art-for="sakura" href="https://fastcdn.hoyoverse.com/content-v2/nap/102477/b2fb8efc534c5eaa2206ccfee19971f9_587151823061469836.png" target="_blank" rel="noopener">官方原画</a>
         <a class="art-credits" href="./art/CREDITS.txt" target="_blank" rel="noopener">美术署名</a>
-        <small>HoYoverse / miHoYo · 非官方同人牌桌</small>
       </div>
-      <button class="primary" id="skins-done" type="button" lang="zh-CN">返回牌桌</button>
     </div>
   </dialog>
   <dialog id="review-dialog" aria-labelledby="review-title">

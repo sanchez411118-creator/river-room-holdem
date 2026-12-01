@@ -16,11 +16,11 @@ River Room runs play-money, no-limit Texas Hold’em tournaments for 2–10 seat
 
 The presets follow the [PokerTH Web Client](https://github.com/narmod/pokerth-web-client/blob/main/public/modules/create-presets.mjs). Matches run on River Room. On timeout, a player checks if possible and folds when facing a bet. Hands advance automatically.
 
-Tap your character to choose among six portraits, card backs and deal or win effects. The same panel offers reduced motion and optional table sounds. [Artwork credits](art/CREDITS.txt)
+Tap your character to choose among 53 Zenless Zone Zero agent entries from 22 factions. Search by name or filter by faction. Your choice changes your seat portrait, card back and table effects, and friends see your selected character. Training opponents draw from the full roster. The same panel offers reduced motion and optional table sounds. [Artwork credits](art/CREDITS.txt)
 
 The Chinese mobile table keeps your hand, call price, turn clock and actions in view. Open **训练** to pick a pace, seat count and bot difficulty. The app saves solo play locally. **复盘** keeps the last 30 completed hands, replays their public cards street by street, and lets you retry a completed solo decision without changing your stack. It also includes three weekly practice questions.
 
-The [1.4.0 Android release candidate](https://github.com/sanchez411118-creator/river-room-holdem/releases/tag/v1.4.0) includes the signed APK for Android 8.0 and later. Solo games work offline. Connect to the internet to host or join a friend’s table.
+The [1.5.0 Android release candidate](https://github.com/sanchez411118-creator/river-room-holdem/releases/tag/v1.5.0) includes the signed APK for Android 8.0 and later. All 53 character outfits are bundled for offline play. Connect to the internet to host or join a friend’s table.
 
 Solo browser play requests a shuffled deck from the [Deck of Cards API](https://deckofcardsapi.com/). If the deck is unavailable or invalid, it uses a local shuffle with Web Crypto. The APK, GitHub Pages and [hosted game](https://river-room-holdem.cubicbride.chatgpt.site/) use the same server for new friend rooms. Other players can continue after the host disconnects. Only your own cards are visible until showdown, and folded cards stay private. Existing direct-connect rooms hosted by 1.3 clients can still be joined from the APK or GitHub Pages while their original host is online.
 

@@ -1,5 +1,6 @@
 import { Table, botMove, shuffledDeck } from "./poker.mjs";
 import { tableSetup } from "./setup.mjs";
+import { SKIN_IDS } from "./roster.mjs";
 
 const alphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 const turnTime = 45_000;
@@ -25,7 +26,7 @@ const fail = (error, status) => respond({ error }, status);
 const hydrate = snapshot => Object.assign(new Table(), snapshot);
 const roomCode = () => [...crypto.getRandomValues(new Uint8Array(8))].map(value => alphabet[value & 31]).join("");
 const cleanName = input => typeof input === "string" ? input.trim().replace(/\s+/g, " ").slice(0, 18) : "";
-const skinsAllowed = new Set(["sakura", "moon", "ember", "ellen", "miyabi", "qingyi"]);
+const skinsAllowed = new Set(SKIN_IDS);
 const validSkin = value => skinsAllowed.has(value) ? value : null;
 const isAdmissionId = id => typeof id === "string" && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(id);
 async function reservedCode(id, attempt) {

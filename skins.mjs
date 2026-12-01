@@ -1,3 +1,5 @@
+import { SKINS, SKIN_IDS } from "./roster.mjs";
+
 const handRanks = {
   "High card": "高牌", "Pair": "一对", "One pair": "一对", "Two pair": "两对",
   "Three of a kind": "三条", "Straight": "顺子", "Flush": "同花", "Full house": "葫芦",
@@ -25,34 +27,102 @@ export function zhHistory(line, seatPairs = []) {
 }
 
 export function initializeSkins() {
+  const get = id => document.getElementById(id);
   const root = document.documentElement;
-  const dialog = document.getElementById("skins-dialog");
-  const opener = document.getElementById("skins-button");
-  const options = [...dialog.querySelectorAll("[data-equip]")];
+  const dialog = get("skins-dialog");
+  const opener = get("skins-button");
+  const gallery = get("skin-gallery");
+  const template = get("skin-template");
+  const search = get("skin-search");
+  const faction = get("skin-faction");
+  const current = get("skin-current");
   const sourceLink = dialog.querySelector(".art-source");
   const storageKey = "river-room.skin";
+  const byId = new Map(SKINS.map(skin => [skin.id, skin]));
+  const normalize = text => text.toLowerCase().replace(/[\s·.\-–—'’]/g, "");
+  const index = new Map(SKINS.map(s => [s.id, normalize([s.name, s.shortName, s.english, s.faction, s.id].join(" "))]));
+  // Feature a mix of factions on the opening page. Every remaining entry follows the catalogue order.
+  const featured = ["nicole", "soukaku", "yuzuha", "astra", "jane", "fufu", "vivian", "lucy"];
+  const catalogue = [...new Set([...featured, ...SKIN_IDS])].map(id => byId.get(id)).filter(Boolean);
+  let equipped = SKINS[0];
+  let selectedPage = 0;
+  let pageSize = 8;
+  let matches = catalogue;
+
+  for (const title of new Set(SKINS.map(skin => skin.faction))) faction.add(new Option(title, title));
 
   function equip(id) {
-    const choice = options.find(option => option.dataset.equip === id) || options[0];
-    root.dataset.skin = choice.dataset.equip;
-    for (const option of options) option.setAttribute("aria-pressed", String(option === choice));
-    const name = choice.querySelector(".look-name").textContent;
-    sourceLink.href = choice.dataset.original;
-    sourceLink.dataset.artFor = choice.dataset.equip;
-    sourceLink.textContent = name + " · 看官方全身原画";
-    const hostName = document.getElementById("host-name");
-    hostName.textContent = name;
-    hostName.dataset.short = ({ sakura: "可琳", moon: "安比", ember: "猫又", ellen: "艾莲", miyabi: "星见雅", qingyi: "青衣" })[choice.dataset.equip];
-    document.getElementById("host-english").textContent = choice.querySelector(".look-english").textContent;
-    document.getElementById("host-title").textContent = choice.querySelector(".look-sub > :last-child").textContent;
-    opener.setAttribute("aria-label", `更换角色，当前为${name}`);
+    equipped = byId.get(id) || SKINS[0];
+    root.dataset.skin = equipped.id;
+    root.dataset.fx = SKIN_IDS.indexOf(equipped.id) < 6 ? "classic" : "emblem";
+    for (const option of gallery.children) option.setAttribute("aria-pressed", String(option.dataset.equip === equipped.id));
+    sourceLink.href = equipped.original;
+    sourceLink.dataset.artFor = equipped.id;
+    sourceLink.setAttribute("aria-label", equipped.name + "的官方原画");
+    current.querySelector("strong").textContent = equipped.name;
+    current.setAttribute("aria-label", "定位当前出场角色：" + equipped.name);
+    const hostName = get("host-name");
+    hostName.textContent = equipped.name;
+    hostName.dataset.short = equipped.shortName;
+    get("host-english").textContent = equipped.english;
+    get("host-title").textContent = equipped.faction;
+    opener.setAttribute("aria-label", "更换角色，当前为" + equipped.name);
     document.dispatchEvent(new Event("characterchange"));
   }
-
+  function updateMatches() {
+    const words = search.value.toLowerCase().trim().split(/\s+/).map(normalize).filter(Boolean);
+    matches = catalogue.filter(s => (!faction.value || s.faction === faction.value) &&
+      words.every(word => index.get(s.id).includes(word)));
+  }
+  function layoutSize() {
+    return Number(getComputedStyle(gallery).getPropertyValue("--page-size").trim()) || 8;
+  }
+  function paint() {
+    pageSize = layoutSize();
+    const count = Math.ceil(matches.length / pageSize);
+    selectedPage = Math.max(0, Math.min(selectedPage, count - 1));
+    const items = matches.slice(selectedPage * pageSize, (selectedPage + 1) * pageSize);
+    gallery.replaceChildren(...items.map(skin => {
+      const button = template.content.firstElementChild.cloneNode(true);
+      button.dataset.equip = skin.id;
+      button.dataset.original = skin.original;
+      button.setAttribute("aria-pressed", String(skin.id === equipped.id));
+      button.setAttribute("aria-label", skin.name + "，" + skin.faction);
+      button.querySelector(".look-art").src = "./art/" + skin.id + ".webp";
+      button.querySelector(".look-name").textContent = skin.name;
+      button.querySelector(".look-sub").textContent = skin.faction;
+      return button;
+    }));
+    gallery.scrollTop = 0;
+    get("skin-empty").hidden = !!items.length;
+    gallery.hidden = !items.length;
+    get("skin-prev").disabled = selectedPage === 0;
+    get("skin-next").disabled = selectedPage + 1 >= count;
+    get("skin-pages").textContent = count > 1 ? (selectedPage + 1) + " / " + count + "　·　" + matches.length + " 位" : matches.length + " 位角色";
+  }
+  function filter() { updateMatches(); selectedPage = 0; paint(); }
+  function restoreList() { search.value = ""; faction.value = ""; filter(); }
+  search.addEventListener("input", filter);
+  faction.addEventListener("change", filter);
+  get("skin-prev").addEventListener("click", () => { selectedPage--; paint(); });
+  get("skin-next").addEventListener("click", () => { selectedPage++; paint(); });
+  get("skin-clear").addEventListener("click", restoreList);
+  current.addEventListener("click", () => {
+    search.value = ""; faction.value = ""; updateMatches();
+    selectedPage = Math.floor(matches.indexOf(equipped) / layoutSize());
+    paint();
+    gallery.querySelector('[aria-pressed="true"]')?.focus();
+  });
+  gallery.addEventListener("click", event => {
+    const button = event.target.closest("[data-equip]");
+    if (!button) return;
+    equip(button.dataset.equip);
+    try { localStorage.setItem(storageKey, equipped.id); } catch { /* Selection stays active without storage. */ }
+  });
   let saved;
   try { saved = localStorage.getItem(storageKey); } catch { /* Storage can be disabled in private browsing. */ }
   equip(saved);
-  const light = document.getElementById("light-motion");
+  const light = get("light-motion");
   try { light.checked = localStorage.getItem("river-room.light-motion") === "true"; } catch {}
   const applyMotion = () => {
     root.toggleAttribute("data-light-motion", light.checked);
@@ -63,19 +133,18 @@ export function initializeSkins() {
     applyMotion();
     try { localStorage.setItem("river-room.light-motion", String(light.checked)); } catch {}
   });
-
   opener.addEventListener("click", () => {
     dialog.showModal();
-    dialog.querySelector('[aria-pressed="true"]').focus();
+    paint();
+    get("skins-close").focus({ preventScroll: true });
   });
-  for (const option of options) {
-    option.addEventListener("click", () => {
-      equip(option.dataset.equip);
-      try { localStorage.setItem(storageKey, option.dataset.equip); } catch { /* The skin still applies to this table. */ }
-    });
-  }
-  document.getElementById("skins-close").addEventListener("click", () => dialog.close());
-  document.getElementById("skins-done").addEventListener("click", () => dialog.close());
+  window.addEventListener("resize", () => {
+    if (!dialog.open || pageSize === layoutSize()) return;
+    selectedPage = Math.floor(selectedPage * pageSize / layoutSize());
+    paint();
+  });
+  get("skins-close").addEventListener("click", () => dialog.close());
+  get("skins-done").addEventListener("click", () => dialog.close());
   dialog.addEventListener("close", () => opener.focus({ preventScroll: true }));
   window.addEventListener("storage", event => { if (event.key === storageKey) equip(event.newValue); });
 }

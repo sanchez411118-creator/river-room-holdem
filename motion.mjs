@@ -1,3 +1,5 @@
+import { SKINS } from "./roster.mjs";
+
 const dealTime = 285;
 const boardTime = 380;
 const potSelector = ".pot .chip";
@@ -102,12 +104,14 @@ export function createTableMotion(surface, refresh) {
     const host = node("award-host");
     const title = node("award-title");
     const count = node("award-amount");
-    host.textContent = table.result.showdown ? "摊牌结果" : "本手结果";
+    const summary = table.result.showdown ? "摊牌结果" : "本手结果";
     const winner = winners[0];
     const isHero = find(seatSelector(winner))?.classList.contains("hero");
     const split = table.result.pots?.length === 1 && table.result.pots[0].shares.length > 1;
     title.textContent = winners.length > 1 ? (split ? "平分底池" : "逐池结算") : isHero ? "你赢了" : `${find(seatSelector(winner))?.querySelector(".seat-name")?.textContent || table.seats[winner].name} 获胜`;
     if (winners.length === 1) banner.dataset.skin = find(seatSelector(winner))?.querySelector(".seat-portrait")?.dataset.skin || document.documentElement.dataset.skin;
+    const character = SKINS.find(skin => skin.id === banner.dataset.skin);
+    host.textContent = character ? character.shortName + " · " + summary : summary;
     count.textContent = `${table.result.payouts.reduce((sum, chips) => sum + chips, 0).toLocaleString("zh-CN")} 筹码`;
     copy.append(host, title, count);
     banner.append(node("award-portrait"), copy, node("award-crest"), node("award-mark"));

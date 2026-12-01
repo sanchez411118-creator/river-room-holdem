@@ -5,6 +5,8 @@ import { createTableMotion } from "./motion.mjs";
 import { initializeSkins, zhHandRank, zhHistory, streetLabel } from "./skins.mjs";
 import { PACES, tableSetup } from "./setup.mjs";
 import { initializeJournal, restoreTraining, saveTraining } from "./journal.mjs";
+import { SKINS } from "./roster.mjs";
+import { tournamentLooks } from "./seat-looks.mjs";
 
 initializeSkins();
 const journal = initializeJournal();
@@ -44,12 +46,20 @@ let joining = false;
 const motion = createTableMotion(document.querySelector(".table"), resetAmount => render(resetAmount));
 
 const heroIndex = () => connection ? table.you : 0;
-const skinIds = ["sakura", "moon", "ember", "ellen", "miyabi", "qingyi"];
-const botNames = { "Open seat": "空位", Maya: "玛雅", Atlas: "阿特拉斯", Jules: "朱尔", Ivy: "艾薇", Nico: "尼可", Ada: "艾达", Sol: "索尔", Remy: "雷米", Kai: "凯" };
-const seatLabel = (seat, index) => index === heroIndex() ? "你" : (!connection || !seat.human) && botNames[seat.name] || seat.name;
+const skinById = new Map(SKINS.map(skin => [skin.id, skin]));
+let castId, cast;
+function seatLabel(seat, index) {
+  if (index === heroIndex()) return "你";
+  if (seat.human) return seat.name;
+  if (seat.name === "Open seat") return "空位";
+  return skinById.get(seatSkin(seat, index)).shortName;
+}
 function seatSkin(seat, index) {
   if (index === heroIndex()) return document.documentElement.dataset.skin;
-  return skinIds.includes(seat.skin) ? seat.skin : skinIds[index % skinIds.length];
+  if (skinById.has(seat.skin)) return seat.skin;
+  const id = connection ? connection.code + "/" + (table.tournament || 1) : table.journalId || "training";
+  if (id !== castId) { cast = tournamentLooks(id); castId = id; }
+  return cast[index];
 }
 const seatAction = last => ({ Fold: "弃牌", Call: "跟注", Check: "过牌", Bet: "下注", Raise: "加注",
   "All in": "全下", "Small blind": "小盲", "Big blind": "大盲" }[last] || last || "");
@@ -98,7 +108,7 @@ function renderSeat(seat, index) {
   for (const code of seat.cards) cards.append(card(hero || table.result?.showdown && !seat.folded ? code : "back"));
   const plate = element("div", "nameplate");
   const name = element("span", "seat-name", seatLabel(seat, index));
-  name.title = seat.name;
+  name.title = seat.human || hero || seat.name === "Open seat" ? name.textContent : skinById.get(seatSkin(seat, index)).name;
   const portrait = element("span", "seat-portrait");
   portrait.dataset.skin = seatSkin(seat, index);
   portrait.setAttribute("aria-hidden", "true");

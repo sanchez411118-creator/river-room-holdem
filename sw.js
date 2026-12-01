@@ -1,22 +1,17 @@
 const scope = new URL(self.registration.scope);
 const prefix = `river-room-shell:${scope.pathname}:`;
-const cacheName = `${prefix}table-1.4.0`;
-const fileNames = [
-  "index.html", "room.css", "skins.css", "motion.css", "journal.css", "journal.mjs",
-  "room.mjs", "poker.mjs", "setup.mjs", "motion.mjs", "skins.mjs", "online.mjs", "direct.mjs", "rooms.mjs",
-  "art/sakura.webp", "art/moon.webp", "art/ember.webp",
-  "art/sakura.svg", "art/moon.svg", "art/ember.svg", "art/CREDITS.txt",
-  "art/ellen.webp", "art/miyabi.webp", "art/qingyi.webp",
-  "art/ellen.svg", "art/miyabi.svg", "art/qingyi.svg",
-];
-const files = new Set(fileNames.map(name => new URL(name, scope).href));
+const cacheName = `${prefix}table-1.5.0`;
+const manifest = new URL("offline.json", scope).href;
 const home = new URL("index.html", scope).href;
 
 self.addEventListener("install", event => {
   event.waitUntil((async () => {
     const cache = await caches.open(cacheName);
-    const requests = [...files].map(url => new Request(url, { cache: "reload" }));
-    await cache.addAll(requests);
+    const response = await fetch(manifest, { cache: "reload" });
+    if (!response.ok) throw new Error("Offline asset list unavailable");
+    const requests = (await response.json()).map(path => new Request(new URL(path, scope), { cache: "reload" }));
+    // Bound parallel downloads on phones while a previous shell is still serving.
+    for (let i = 0; i < requests.length; i += 8) await cache.addAll(requests.slice(i, i + 8));
     await self.skipWaiting();
   })());
 });
@@ -34,20 +29,24 @@ self.addEventListener("fetch", event => {
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== scope.origin || request.headers.has("Authorization") || request.headers.has("Range")) return;
   const key = url.pathname === scope.pathname ? home : url.origin + url.pathname;
-  if (!files.has(key)) return;
+  if (!url.pathname.startsWith(scope.pathname) || url.pathname.includes("/api/")) return;
 
   event.respondWith((async () => {
     const cache = await caches.open(cacheName);
+    const cached = await cache.match(key);
+    if (!cached) return fetch(request);
+    // Portraits and emblems are installed as one versioned set with the app shell.
+    if (url.pathname.startsWith(scope.pathname + "art/")) return cached;
     try {
       const response = await fetch(request);
       if (response.ok && !response.redirected && [...url.searchParams.keys()].every(param => param === "v")) {
         // The same release asset may also be requested with a cache-busting version.
         await cache.put(key, response.clone()).catch(() => {});
       }
-      if (response.status >= 500) return await cache.match(key) || response;
+      if (response.status >= 500) return cached;
       return response;
     } catch {
-      return await cache.match(key) || Response.error();
+      return cached;
     }
   })());
 });

@@ -6,6 +6,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import esbuild from "esbuild";
 import { assetTypes } from "../assets.mjs";
+import { SKINS } from "../roster.mjs";
 
 const root = dirname(fileURLToPath(import.meta.url));
 const web = resolve(root, "..");
@@ -56,9 +57,17 @@ export async function assembleWeb(table) {
     try { return JSON.parse(new TextDecoder().decode(bytes)); } catch { return null; }
   }`));
   const artwork = Object.keys(assetTypes).filter(file => file.startsWith("art/"));
+  const originals = SKINS.map(({ id, original }) => {
+    assert.match(id, /^[a-z][a-z0-9-]{0,31}$/);
+    assert.match(original, /^https:\/\/fastcdn\.hoyoverse\.com\/content-v2\/nap\/\d+\/[a-f0-9]{32}_\d+\.png$/);
+    assert.ok(artwork.includes(`art/${id}.webp`) && artwork.includes(`art/${id}.svg`), "Incomplete wardrobe art: " + id);
+    return original;
+  });
+  assert.equal(new Set(originals).size, originals.length, "Each role should link to its own illustration");
   await mkdir(join(table, "art"), { recursive: true });
   await Promise.all([
     writeFile(join(table, "index.html"), index),
+    writeFile(join(table, "original-portraits.txt"), originals.join("\n") + "\n"),
     writeFile(join(table, "room.css"), source("room.css")),
     writeFile(join(table, "motion.css"), source("motion.css")),
     writeFile(join(table, "journal.css"), source("journal.css")),

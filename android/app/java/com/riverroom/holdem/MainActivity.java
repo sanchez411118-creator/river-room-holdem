@@ -26,7 +26,9 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 public final class MainActivity extends Activity {
@@ -35,20 +37,24 @@ public final class MainActivity extends Activity {
     private static final String HOSTED_GAME = "river-room-holdem.cubicbride.chatgpt.site";
     private static final String WEB_GAME = "https://" + HOSTED_GAME + "/invite";
     private static final Pattern ROOM_CODE = Pattern.compile("[2-9A-HJ-NP-Z]{8}");
-    private static final Pattern TABLE_ART = Pattern.compile("/table/art/(sakura|moon|ember|ellen|miyabi|qingyi)\\.(svg|webp)");
-    private static final Pattern OFFICIAL_PORTRAIT = Pattern.compile(
-        "https://fastcdn\\.hoyoverse\\.com/content-v2/nap/"
-            + "(102477|102103|102427|113671|103379|124660)/[a-f0-9]{32}_[0-9]+\\.png");
+    private static final Pattern TABLE_ART = Pattern.compile("/table/art/[a-z][a-z0-9-]{0,31}\\.(svg|webp)");
     private static final String POLICY = "default-src 'none'; script-src 'self'; "
         + "style-src 'self'; img-src 'self' data:; "
         + "connect-src https://river-room-holdem.cubicbride.chatgpt.site https://deckofcardsapi.com https://0.peerjs.com wss://0.peerjs.com; "
         + "base-uri 'self'; form-action 'self'";
     private WebView game;
+    private final Set<String> officialPortraits = new HashSet<>();
 
     @Override
     @SuppressLint("SetJavaScriptEnabled")
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                getAssets().open("table/original-portraits.txt"), StandardCharsets.UTF_8))) {
+            for (String url; (url = reader.readLine()) != null;) officialPortraits.add(url);
+        } catch (IOException ignored) {
+            // Offline portraits still work if native link metadata is unavailable.
+        }
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(getColor(R.color.window_background));
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) applySystemInsets(root);
@@ -166,7 +172,7 @@ public final class MainActivity extends Activity {
                 showArtCredits();
                 return true;
             }
-            if (request.hasGesture() && (OFFICIAL_PORTRAIT.matcher(url.toString()).matches()
+            if (request.hasGesture() && (officialPortraits.contains(url.toString())
                 || "https://game-icons.net/".equals(url.toString())
                 || "https://creativecommons.org/licenses/by/3.0/".equals(url.toString()))) {
                 try {
