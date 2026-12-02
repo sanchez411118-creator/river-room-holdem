@@ -1,12 +1,16 @@
 """Exercise the installed production WebView through Android's accessibility tree."""
+import argparse
 import re
 import subprocess
 import time
+from pathlib import Path
 from xml.etree import ElementTree
 
 
 PACKAGE = "com.riverroom.holdem"
 XML = "/sdcard/river-room-smoke.xml"
+CARD = r"(?:10|[2-9JQKA])[♠♥♦♣]"
+HAND_ROW = re.compile(rf".+?\s*·\s*第\s*(\d+)\s*手\s+({CARD})\s+({CARD})\s+([+-][\d,]+)")
 
 
 def adb(*args, timeout=18):
@@ -58,10 +62,56 @@ def tap(point):
     adb("shell", "input", "tap", *map(str, point))
 
 
-def main():
+def launch():
     start = adb("shell", "am", "start", "-W", "-n", PACKAGE + "/.MainActivity", timeout=45)
     if "Status: ok" not in start:
         raise RuntimeError(start)
+
+
+def open_journal():
+    tap(wait_for("Review navigation was unavailable",
+                 lambda ns: button(ns, "review-btn", r"(?:查看)?牌局复盘|复盘")))
+
+
+def first_hand_row(nodes):
+    for node in nodes:
+        text = label(node)
+        if HAND_ROW.fullmatch(text) and button([node], None, HAND_ROW):
+            return text
+
+
+def open_saved_hand(signature):
+    match = HAND_ROW.fullmatch(signature)
+    if not match:
+        raise RuntimeError(f"Invalid hand signature: {signature!r}")
+    numbered = rf"第\s*{match[1]}\s*手\s*·\s*底池\s*[\d,]+"
+    holding = rf"我的手牌\s+{re.escape(match[2])}\s+{re.escape(match[3])}"
+    open_journal()
+    tap(wait_for("The exact saved hand was missing", lambda ns: button(ns, None, re.escape(signature))))
+    def details(nodes):
+        strings = [label(n) for n in nodes]
+        return any(re.fullmatch(numbered, s) for s in strings) and any(re.fullmatch(holding, s) for s in strings)
+    wait_for("Hand details did not show the original cards and hand number", details)
+    tap(wait_for("Cannot close review", lambda ns: button(ns, "review-close", r"关闭复盘")))
+
+
+def record_hand(path):
+    tap(wait_for("Old release did not deal playable cards", lambda ns: button(ns, "fold", r"弃牌")))
+    wait_for("Old release did not finish the hand",
+             lambda ns: button(ns, "next", r"立即发下一手|再来一局") or any("主池 · " in label(n) for n in ns))
+    open_journal()
+    signature = wait_for("No completed training hand in the journal", first_hand_row)
+    path.write_text(signature, encoding="utf-8")
+    # Check disk persistence in the old version before testing package replacement.
+    adb("shell", "input", "keyevent", "KEYCODE_HOME")
+    time.sleep(2)
+    adb("shell", "am", "force-stop", PACKAGE)
+    launch()
+    open_saved_hand(signature)
+    print(f"Training hand survived a cold restart on 1.4.0: {signature}")
+
+
+def wager():
     raise_button = lambda ns: button(ns, "raise", r"(?:加注|下注)[…\.]*")
     confirm = lambda ns: button(ns, "bet-confirm", r"确认(?:加注到|下注)\s*[\d,.]+|查看全下确认")
     tap(wait_for("No playable betting action", raise_button))
@@ -83,4 +133,17 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    options = argparse.ArgumentParser()
+    mode = options.add_mutually_exclusive_group()
+    mode.add_argument("--record-hand", type=Path)
+    mode.add_argument("--verify-hand", type=Path)
+    args = options.parse_args()
+    launch()
+    if args.record_hand:
+        record_hand(args.record_hand)
+    else:
+        if args.verify_hand:
+            signature = args.verify_hand.read_text(encoding="utf-8")
+            open_saved_hand(signature)
+            print(f"Recovered the identical training hand and opened its details after updating: {signature}")
+        wager()

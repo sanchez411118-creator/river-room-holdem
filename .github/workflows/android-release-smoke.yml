@@ -54,6 +54,7 @@ jobs:
           sha256sum release.apk
           if [[ -z "$PREVIOUS" && "$TAG" == v1.6.0 ]]; then PREVIOUS=v1.5.0; fi
           if [[ -n "$PREVIOUS" ]]; then fetch_release "$PREVIOUS" previous.apk; fi
+          if [[ "$TAG:$PREVIOUS" == v1.6.0:v1.5.0 ]]; then fetch_release v1.4.0 history.apk; fi
 
       - name: Install, launch and play through the native WebView
         working-directory: ${{ runner.temp }}
@@ -67,6 +68,9 @@ jobs:
           adb shell wm density 320
           adb shell input keyevent KEYCODE_WAKEUP
           adb shell wm dismiss-keyguard
+          adb shell svc wifi disable
+          adb shell svc data disable
+          smoke="$GITHUB_WORKSPACE/android/smoke-release.py"
           install_identity() {
             adb shell dumpsys package com.riverroom.holdem > package.txt
             local uid installed
@@ -75,9 +79,15 @@ jobs:
             [[ -n "$uid" && -n "$installed" ]] || return 1
             echo "$uid $installed"
           }
+          if [[ -f history.apk ]]; then
+            adb install history.apk
+            history_identity=$(install_identity)
+            python3 "$smoke" --record-hand journal.txt
+          fi
           if [[ -f previous.apk ]]; then
-            adb install previous.apk
+            adb install -r previous.apk
             previous_identity=$(install_identity)
+            if [[ -f history.apk ]]; then [[ "$history_identity" == "$previous_identity" ]]; fi
           fi
           adb install -r release.apk
           if [[ -f previous.apk ]]; then
@@ -85,9 +95,7 @@ jobs:
             [[ "$previous_identity" == "$updated_identity" ]]
             echo "Update preserved Android app ID and first-install time: $updated_identity"
           fi
-          adb shell svc wifi disable
-          adb shell svc data disable
-          python3 "$GITHUB_WORKSPACE/android/smoke-release.py"
+          if [[ -f history.apk ]]; then python3 "$smoke" --verify-hand journal.txt; else python3 "$smoke"; fi
 
       - name: Show emulator diagnostics on failure
         if: failure()
