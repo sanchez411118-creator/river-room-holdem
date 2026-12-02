@@ -34,8 +34,16 @@ jobs:
         run: |
           test -c /dev/kvm
           if ! test -w /dev/kvm; then sudo setfacl -m "u:$(id -un):rw" /dev/kvm; fi
+          export ANDROID_USER_HOME="$RUNNER_TEMP/river-android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'ANDROID_USER_HOME=%s\nANDROID_AVD_HOME=%s\n' "$ANDROID_USER_HOME" "$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "emulator" "platform-tools" "build-tools;36.0.0" "$IMAGE"
-          "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n river-room -k "$IMAGE" --device pixel_2 <<< no
+          device_dir="$ANDROID_AVD_HOME/river-room.avd"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n river-room -p "$device_dir" -k "$IMAGE" --device pixel_2 <<< no
+          test -s "$device_dir/config.ini"
+          printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-34\n' "$device_dir" > "$ANDROID_AVD_HOME/river-room.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx river-room
 
       - name: Download and check the released APKs
         working-directory: ${{ runner.temp }}
