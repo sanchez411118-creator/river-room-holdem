@@ -110,6 +110,7 @@ export class Table {
   constructor(settings) {
     // Snapshots and clients from before tournaments used six fixed-blind seats.
     this.settings = settings === undefined ? null : tournamentSettings(settings);
+    this.preset = settings?.preset ?? "normal";
     this.botDifficulty = ["easy", "expert"].includes(settings?.botDifficulty) ? settings.botDifficulty : "standard";
     this.seats = NAMES.slice(0, this.settings?.seatCount ?? 6).map(name => ({
       name, stack: this.settings?.startingStack ?? 1000, cards: [], folded: false,
@@ -124,6 +125,7 @@ export class Table {
     this.price = 0;
     this.raiseSize = this.blind;
     this.history = [];
+    this.aggressors = [[], [], [], []];
     this.result = null;
     this.source = null;
   }
@@ -162,6 +164,7 @@ export class Table {
     this.board = [];
     this.result = null;
     this.history = [];
+    this.aggressors = [[], [], [], []];
     if (this.settings) {
       const priorBlind = this.blind;
       this.blind = this.settings.smallBlind * 2 ** (1 + Math.min(30, this.blindLevel - 1));
@@ -219,6 +222,7 @@ export class Table {
     if (!rule) throw new Error("There is no action pending.");
     const index = this.actor;
     const seat = this.seats[index];
+    const facingBet = rule.toCall > 0 && (this.board.length > 0 || this.price > this.blind);
     if (type === "fold") {
       seat.folded = true;
       seat.last = "Fold";
@@ -241,11 +245,21 @@ export class Table {
       seat.pressure = Math.min(0.9, (seat.pressure ?? 0) * 0.55 + 0.29 + size * 0.36);
       if (increase >= this.raiseSize) this.raiseSize = increase;
       this.price = total;
+      this.aggressors[this.board.length ? this.board.length - 2 : 0].push(index);
       this.putChips(seat, total - seat.round);
       seat.last = seat.stack ? (open ? "Bet" : "Raise") : "All in";
       this.note(`${seat.name} ${open ? "bets" : "raises to"} ${total}${seat.stack ? "" : " · all in"}`);
     } else {
       throw new Error("That move isn't available.");
+    }
+    // A read is earned only when the player actually faces a voluntary bet.
+    if (facingBet) {
+      seat.betsFaced = (seat.betsFaced ?? 0) * 0.96 + 1;
+      seat.foldsToBets = (seat.foldsToBets ?? 0) * 0.96 + Number(type === "fold");
+    }
+    if (this.board.length && rule.canRaise) {
+      seat.postflopDecisions = (seat.postflopDecisions ?? 0) * 0.96 + 1;
+      seat.postflopBets = (seat.postflopBets ?? 0) * 0.96 + Number(type === "raise");
     }
     seat.actedAt = this.price;
     this.advance(index);
@@ -487,12 +501,16 @@ export function estimateEquity(cards, board, opponentPressure, random = Math.ran
 }
 
 const BOT_STYLES = [
-  { caution: 0, aggression: 0.67, bluff: 0.11 },
-  { caution: 0.027, aggression: 0.60, bluff: 0.08 },
-  { caution: -0.012, aggression: 0.82, bluff: 0.23 },
+  { caution: 0, aggression: 0.67, bluff: 0.15 },
+  { caution: 0.027, aggression: 0.60, bluff: 0.10 },
+  { caution: -0.012, aggression: 0.82, bluff: 0.28 },
   { caution: 0.009, aggression: 0.71, bluff: 0.14 },
   { caution: 0.024, aggression: 0.74, bluff: 0.09 },
-  { caution: -0.018, aggression: 0.61, bluff: 0.17 },
+  { caution: -0.035, aggression: 0.49, bluff: 0.11 },
+  { caution: -0.028, aggression: 0.74, bluff: 0.22 },
+  { caution: 0.019, aggression: 0.57, bluff: 0.08 },
+  { caution: -0.020, aggression: 0.81, bluff: 0.26 },
+  { caution: -0.009, aggression: 0.55, bluff: 0.19 },
 ];
 
 // Opening ranges expand toward the button. Unlisted combinations are normally passed.
@@ -512,7 +530,12 @@ function preflopTier(cards) {
   return handTiers.get(high[0] + low[0] + suffix) ?? 7;
 }
 
-function openPreflop(table, rule, opponents, behind, effectiveMax, style, random) {
+// Four virtual observations keep a single fold or call from defining a player.
+function foldRate(seat) {
+  return (1.7 + (seat.foldsToBets ?? 0)) / (4 + (seat.betsFaced ?? 0));
+}
+
+function openPreflop(table, rule, opponents, behind, effectiveMax, style, relaxed, random) {
   const { seats, actor, blind, price } = table;
   const seat = seats[actor];
   const tier = preflopTier(seat.cards);
@@ -524,14 +547,32 @@ function openPreflop(table, rule, opponents, behind, effectiveMax, style, random
   const premium = tier <= 1;
   const canOpen = rule.canRaise && effectiveMax > price;
   const raiseRange = Math.max(1, range - (limpers ? 1 : 0) - (free ? 1 : 0));
-  if (canOpen && tier <= raiseRange &&
-      (premium || random() < style.aggression + (limpers ? 0 : 0.15))) {
-    const multiple = (behind <= 2 ? 2.5 : 3) + limpers;
+  // Mix the edge of the opening range. Small pairs and suited hands can see
+  // cheap multiway flops, while the button can also attack cautious blinds.
+  const suited = seat.cards[0][1] === seat.cards[1][1];
+  const pair = seat.cards[0][0] === seat.cards[1][0];
+  const gap = Math.abs(RANKS.indexOf(seat.cards[0][0]) - RANKS.indexOf(seat.cards[1][0]));
+  const speculative = pair || suited && (gap <= 3 || seat.cards.some(card => card[0] === "A"));
+  const deep = Math.min(rule.max, effectiveMax) >= blind * 22;
+  const minFold = Math.min(...opponents.map(foldRate));
+  const steal = !limpers && behind <= 3 && !free && deep && tier > raiseRange &&
+    (tier < 7 || suited || seat.cards.some(card => "AKQ".includes(card[0]))) &&
+    random() < (0.10 + style.bluff * 0.9) * (0.35 + 1.5 * minFold);
+  const completeBlind = actor === table.small && rule.call <= blind / 2;
+  const fringe = speculative || tier <= Math.min(6, range + (limpers || completeBlind ? 3 : 2)) ||
+    (relaxed && (suited || gap <= 3 || seat.cards.some(card => "AKQJ".includes(card[0])))) ||
+    (completeBlind && limpers && (suited || gap <= 2));
+  const limpChance = Math.min(0.94, 0.57 + Number(limpers > 0) * 0.15 +
+    Number(completeBlind) * 0.15 + Number(relaxed) * 0.23 - style.caution * 6);
+  const enter = tier <= range || (deep && fringe && random() > 1 - limpChance);
+  if (canOpen && (steal || tier <= raiseRange &&
+      (premium || random() < style.aggression + (limpers ? 0 : 0.15)))) {
+    const multiple = (behind <= 2 ? 2.4 : 2.7) + random() * 0.4 + limpers * 0.8;
     const target = short ? rule.max : Math.round(multiple * blind);
     return { type: "raise", total: Math.min(rule.max, Math.max(rule.min, Math.min(effectiveMax, target))) };
   }
   if (free) return { type: "check" };
-  if (tier <= range && (!short || premium || tier <= raiseRange)) return { type: "call" };
+  if (enter && (!short || premium || tier <= raiseRange)) return { type: "call" };
   return { type: "fold" };
 }
 
@@ -564,6 +605,63 @@ function liveDraw(cards, board) {
   return false;
 }
 
+function boardTexture(cards, board) {
+  const ranks = board.map(card => RANKS.indexOf(card[0]));
+  const flop = ranks.slice(0, 3).sort((a, b) => a - b);
+  const paired = new Set(flop).size < 3;
+  const dry = paired || (new Set(board.slice(0, 3).map(card => card[1])).size === 3 &&
+    flop[2] - flop[0] > 4 && !(flop[2] === 12 && flop[1] <= 3));
+  const last = board[board.length - 1];
+  const suitCount = board.filter(card => card[1] === last[1]).length;
+  const lastRank = ranks[ranks.length - 1];
+  const overcard = board.length > 3 && lastRank >= 9 && lastRank > Math.max(...ranks.slice(0, -1));
+  const suitedBoard = SUITS.split("").find(suit => board.filter(card => card[1] === suit).length >= 3);
+  const topMissing = suitedBoard && [...RANKS].reverse().find(rank => !board.includes(rank + suitedBoard));
+  const blocker = Boolean(topMissing && cards.includes(topMissing + suitedBoard));
+  return { dry, highFlop: flop[2] >= 10, scare: overcard || (board.length > 3 && suitCount === 3), blocker };
+}
+
+function bluffFrequency(table, opponents, behind, rule, style, texture, draw) {
+  const { actor, board, seats, blind, price } = table;
+  const seat = seats[actor];
+  if (opponents.length > (draw ? 4 : 3) || opponents.some(other => other.stack === 0) || seat.stack <= blind * 6) return 0;
+  const street = board.length - 2;
+  const lines = table.aggressors;
+  const previous = lines[street - 1];
+  const last = previous[previous.length - 1];
+  const initiative = last === actor;
+  const checkedThrough = street > 1 && last === undefined;
+  const inPosition = behind === 0;
+  const read = Math.min(...opponents.map(foldRate));
+  const resistance = (0.24 + 1.8 * read) / (1 + 0.85 * (opponents.length - 1));
+
+  let chance = 0;
+  if (rule.toCall) {
+    // Bluff raises need a draw or a relevant blocker. A re-raise ends the line.
+    if (lines[street].length > 1 || seat.round > 0 ||
+        rule.call / (table.pot + rule.call) > 0.32 || seat.stack < 4 * rule.call) return 0;
+    if (draw) chance = 0.10 + style.bluff;
+    else if (texture.blocker && street >= 2 && (initiative || inPosition)) chance = style.bluff * 0.8;
+  } else if (!price) {
+    if (street === 1) {
+      if (initiative) chance = texture.dry || texture.highFlop ? 0.53 : 0.23;
+      else if (inPosition) chance = texture.dry ? 0.38 : 0.19;
+      else if (!previous.length) chance = texture.dry ? 0.15 : 0.07;
+    } else if (initiative) {
+      // A caller has already resisted the previous bet. Barreling a new high
+      // card or flush-completing card tells a more credible story than a brick.
+      chance = texture.scare ? 0.42 : street === 2 ? 0.14 : 0.045;
+    } else if (checkedThrough) {
+      chance = inPosition || lines[0][lines[0].length - 1] === actor ? 0.28 : 0.13;
+      if (texture.scare || texture.dry) chance += 0.10;
+    } else if (inPosition && texture.scare) chance = 0.11;
+    if (draw) chance += 0.25;
+    if (texture.blocker) chance += street === 3 ? 0.23 : 0.13;
+    chance *= inPosition ? 1 : 0.76;
+  }
+  return Math.min(0.83, chance * resistance * (0.45 + style.bluff * 4));
+}
+
 export function botMove(table, random = Math.random) {
   const { actor, board, blind, price, seats } = table;
   const seat = seats[actor];
@@ -572,9 +670,11 @@ export function botMove(table, random = Math.random) {
     return { type: rule.toCall ? "call" : "check" };
   }
   const base = BOT_STYLES[actor % BOT_STYLES.length];
-  const style = table.botDifficulty === "easy" ? { caution: -0.045, aggression: 0.40, bluff: 0.025 }
+  const style = table.botDifficulty === "easy" ? { caution: base.caution - 0.04, aggression: base.aggression * 0.77, bluff: base.bluff * 0.65 }
     : table.botDifficulty === "expert" ? { caution: base.caution / 2, aggression: base.aggression + 0.08, bluff: base.bluff + 0.04 } : base;
   const preflop = board.length === 0;
+  // Older solo saves keep the preset on their pace, older rooms restore it in advance().
+  const relaxed = (table.pace?.preset ?? table.preset) === "relaxed";
   const anchor = preflop ? table.big : table.dealer;
   const order = index => (index - anchor - 1 + seats.length) % seats.length;
   const position = order(actor);
@@ -592,34 +692,82 @@ export function botMove(table, random = Math.random) {
       effectiveMax = Math.max(effectiveMax, other.round + other.stack);
     }
   }
-  if (preflop && price <= blind) return openPreflop(table, rule, opponents, behind, effectiveMax, style, random);
+  if (preflop && price <= blind) return openPreflop(table, rule, opponents, behind, effectiveMax, style, relaxed, random);
   // A player who has not voluntarily put chips in is not already a caller of a raise.
   const invested = preflop ? opponents.filter(other => other.round > blind || other.actedAt != null || other.stack === 0) : opponents;
   const field = invested.length ? invested : opponents;
   const layers = !preflop ? equityLayers(seats, actor, rule.call, opponents, eligiblePot + rule.call) : null;
   const equity = estimateEquity(seat.cards, board, field.map(other => other.pressure ?? 0), random, layers);
   const fairShare = 1 / (field.length + 1);
-  const unopened = preflop ? price <= blind : price === 0;
-  const valueThreshold = Math.max(preflop ? 0.34 : 0.42, fairShare + (unopened ? 0.10 : 0.17));
-  const valueBet = equity >= valueThreshold &&
-    (equity > valueThreshold + 0.14 || random() < style.aggression);
-  const draw = !preflop && equity < valueThreshold && liveDraw(seat.cards, board);
-  const bluff = unopened && behind <= Number(draw) && opponents.length <= 2 && seat.stack > blind * 8 &&
-    equity >= fairShare * (draw ? 0.32 : 0.46) && equity < valueThreshold &&
-    random() < style.bluff * (draw ? 2 : board.length === 5 ? 0.5 : 1);
+  const texture = preflop ? null : boardTexture(seat.cards, board);
+  const tier = preflop ? preflopTier(seat.cards) : null;
+  const streetLine = table.aggressors[preflop ? 0 : board.length - 2];
+  const reRaised = streetLine.length >= 2;
+  const odds = rule.call / (eligiblePot + rule.call);
+  const bettor = seats[streetLine[streetLine.length - 1]];
+  let bluffCatchRisk = 0;
+  if (board.length === 5 && bettor && rule.toCall && (reRaised || odds >= 0.28)) {
+    const category = rankForEquity(board.map(card => cardIds.get(card)), ...seat.cards.map(card => cardIds.get(card))) >> 20;
+    if (category <= 1) {
+      const aggression = (2 + (bettor.postflopBets ?? 0)) / (7 + (bettor.postflopDecisions ?? 0));
+      bluffCatchRisk = Math.max(0, 0.26 - aggression * 0.31) * (reRaised ? 1 : 0.70);
+    }
+  }
+  const valueThreshold = Math.max(preflop ? 0.34 : 0.42, fairShare + (price ? 0.17 : 0.10));
+  const valueCandidate = preflop ? tier <= 2 && (tier <= 1 || equity >= valueThreshold) : equity >= valueThreshold + bluffCatchRisk;
+  // Sometimes offer a free card with a big hand on a dry flop, especially to
+  // the opponent who had the betting lead. The river is the last value street.
+  const trap = !preflop && board.length === 3 && !price && behind > 0 && opponents.length === 1 &&
+    texture.dry && equity > 0.80 && random() < 0.22;
+  const valueBet = valueCandidate && !trap &&
+    (preflop && tier <= 0 || equity > valueThreshold + 0.14 || random() < style.aggression);
+  let bluff = false;
+  if (!valueCandidate && rule.canRaise && effectiveMax > price) {
+    if (preflop) {
+      const opener = table.aggressors[0][0];
+      const lateOpen = opener === table.dealer || opener === table.small;
+      const blocker = seat.cards.some(card => "AK".includes(card[0])) && seat.cards[0][1] === seat.cards[1][1];
+      if (table.aggressors[0].length === 1 && field.length <= 2 && behind <= 3 && blocker &&
+          tier >= 3 && price <= 4 * blind && Math.min(seat.stack, effectiveMax - price) > 14 * blind &&
+          field.every(other => other.stack > 0)) {
+        const read = foldRate(seats[opener]);
+        bluff = random() < style.bluff * (lateOpen ? 1.4 : 0.85) * (0.4 + read * 1.4);
+      }
+    } else {
+      const draw = liveDraw(seat.cards, board);
+      bluff = random() < bluffFrequency(table, opponents, behind, rule, style, texture, draw);
+    }
+  }
   if (rule.canRaise && effectiveMax > price && (valueBet || bluff)) {
-    const fraction = preflop ? 0.52 : valueBet ? (equity > 0.72 ? 0.74 : 0.55) : 0.42;
-    const increase = Math.max(blind, Math.round((table.pot + rule.call) * (fraction + random() * 0.10) / 5) * 5);
+    // The same sizing distribution applies to value and bluffs on this board.
+    const fraction = preflop ? 0.72 : price ? 0.66 : board.length === 3 ? (texture.dry ? 0.32 : 0.52)
+      : board.length === 4 ? 0.50 : 0.62;
+    const increase = Math.max(blind, Math.round((table.pot + rule.call) * (fraction + random() * 0.20)));
     const target = Math.max(rule.min, Math.min(effectiveMax, price + increase));
-    if (!bluff || target - seat.round < seat.stack / 2) return { type: "raise", total: Math.min(rule.max, target) };
+    if (!bluff || target - seat.round < Math.min(seat.stack, effectiveMax - seat.round) * 0.55) {
+      return { type: "raise", total: Math.min(rule.max, target) };
+    }
   }
   if (!rule.toCall) return { type: "check" };
   if (preflop && seat.cards.every(card => card[0] === "A")) return { type: "call" };
-  const odds = rule.call / (eligiblePot + rule.call);
   const callFraction = rule.call / seat.stack;
   const floor = preflop ? 0.105 + fairShare * 0.49 : 0;
   const futureRisk = callFraction < 1 && board.length < 5 && effectiveMax > price
     ? 0.035 + Math.min(behind, 3) * 0.015 : 0;
-  const callThreshold = Math.max(floor, odds + futureRisk) + style.caution;
+  const defend = preflop && price <= blind * 4 && tier <= 5 && !reRaised &&
+    (behind <= 3 || field.length > 1) && seat.stack >= price * 4;
+  const suited = seat.cards[0][1] === seat.cards[1][1];
+  const gap = Math.abs(RANKS.indexOf(seat.cards[0][0]) - RANKS.indexOf(seat.cards[1][0]));
+  const playable = relaxed && (suited || tier <= 5 || (gap <= 2 && seat.cards.some(card => "789TJQKA".includes(card[0]))));
+  if (preflop && !reRaised && price <= 3.5 * blind && rule.call <= 0.08 * Math.min(effectiveMax, rule.max) &&
+      (tier <= 3 || tier <= 5 && suited || gap === 0 || playable)) {
+    // Deep stacks leave room to win more than the immediate pot. Take a
+    // cheap flop with hands that can make strong draws or concealed sets.
+    const implied = 0.34 + (behind <= 3 ? 0.22 : 0) + (field.length >= 2 ? 0.15 : 0) +
+      Number(relaxed) * 0.19 - style.caution * 4;
+    if (random() < implied) return { type: "call" };
+  }
+  const callThreshold = Math.max(floor, odds + futureRisk) + style.caution + bluffCatchRisk +
+    (reRaised && callFraction > 0.12 ? 0.075 : 0) - (defend ? 0.05 : 0);
   return { type: equity >= callThreshold ? "call" : "fold" };
 }

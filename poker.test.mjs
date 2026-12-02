@@ -102,6 +102,86 @@ test("public stacks and contribution caps weight side-pot equity", () => {
   assert.ok(Math.abs(share - (0.25 / 3 + 0.75 / 2)) < 1e-10);
 });
 
+function sampleMoves(table, samples = 240) {
+  const moves = { raise: 0, call: 0, check: 0, fold: 0 };
+  for (let i = 0; i < samples; i++) {
+    const move = botMove(table, seededRandom(Math.imul(i + 1, 2654435761)));
+    if (move.type === "raise") {
+      const legal = table.legal();
+      assert.ok(legal.canRaise && move.total >= legal.min && move.total <= legal.max);
+    }
+    moves[move.type]++;
+  }
+  return moves;
+}
+
+test("the big blind sometimes three-bets a late opener with a suited blocker", () => {
+  const table = new Table({ seatCount: 3 });
+  table.start({ cards: CARDS, source: "local" });
+  table.act("raise", 50);
+  table.act("fold");
+  assert.equal(table.actor, table.big);
+  const blind = table.seats[table.big];
+  blind.cards = ["As", "5s"];
+  const blocker = sampleMoves(table).raise;
+  assert.ok(blocker > 25 && blocker < 160, String(blocker));
+  blind.cards = ["6s", "5s"];
+  assert.equal(sampleMoves(table).raise, 0);
+  const old = JSON.parse(JSON.stringify(table));
+  delete old.aggressors;
+  delete old.preset;
+  const restored = Object.assign(new Table(), old);
+  const move = botMove(restored, seededRandom(125));
+  restored.act(move.type, move.total);
+});
+
+test("an air bluff can continue on an overcard, slow down on a brick and fold to a river raise", () => {
+  const line = (board, price = 0) => {
+    const table = botScenario("6s 4s", board, price, 100);
+    table.aggressors = [[1], [1], [1], []];
+    return table;
+  };
+  const scare = line("Kc 8d 2h As");
+  const blank = line("Kc 8d 2h 9h");
+  const scareBets = sampleMoves(scare).raise;
+  const blankBets = sampleMoves(blank).raise;
+  assert.ok(scareBets > blankBets * 1.7 && scareBets < 215, String([scareBets, blankBets]));
+  const sticky = scare.seats[0];
+  Object.assign(sticky, { betsFaced: 16, foldsToBets: 1 });
+  const callsOften = sampleMoves(scare).raise;
+  sticky.foldsToBets = 14;
+  assert.ok(sampleMoves(scare).raise > callsOften * 1.8);
+  const river = line("Kc 8d 2h Qs Jd", 500);
+  river.aggressors[3] = [1, 0];
+  river.seats[1].round = 60;
+  assert.equal(sampleMoves(river).fold, 240);
+});
+
+test("draws can raise a flop bet and a nut-flush blocker can represent a river flush", () => {
+  const draw = botScenario("8s 7s", "Ks 6s 2h", 45, 100);
+  draw.aggressors[1] = [0];
+  const raises = sampleMoves(draw).raise;
+  assert.ok(raises > 12 && raises < 170, String(raises));
+  const river = botScenario("As 3c", "Ks 8s 2h Qd 9s", 0, 100);
+  river.aggressors = [[1], [1], [1], []];
+  const withBlocker = sampleMoves(river).raise;
+  river.seats[1].cards = ["Ah", "3c"];
+  const withoutBlocker = sampleMoves(river).raise;
+  assert.ok(withBlocker > withoutBlocker + 15, String([withBlocker, withoutBlocker]));
+});
+
+test("deep relaxed tables play cheap speculative hands and let them go against large raises", () => {
+  const table = new Table({ seatCount: 10, startingStack: 5000 });
+  table.start({ cards: CARDS, source: "local" });
+  table.seats[table.actor].cards = ["Qs", "4h"];
+  assert.equal(sampleMoves(table).fold, 240);
+  table.pace = { preset: "relaxed" }; // Also covers a saved table from before preset was on Table.
+  assert.ok(sampleMoves(table).call > 130);
+  table.act("raise", 2400);
+  table.seats[table.actor].cards = ["6s", "3s"];
+  assert.ok(sampleMoves(table).fold > 225);
+});
+
 test("best five cards, ace-low straights, kickers and ties", () => {
   assert.equal(hand("As Ks Qs Js Ts 2d 3c").name, "Royal flush");
   assert.deepEqual(hand("As 2d 3c 4s 5d Jh Kh").score, [4, 5]);

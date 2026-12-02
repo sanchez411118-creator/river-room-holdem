@@ -69,6 +69,7 @@ function view(room, player) {
 }
 
 function advance(room, table, now) {
+  table.preset = room.pace?.preset ?? table.preset;
   while (table.actor >= 0 && !room.players[table.actor]) {
     const { type, total } = botMove(table);
     table.act(type, total);

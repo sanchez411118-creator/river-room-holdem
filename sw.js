@@ -1,6 +1,6 @@
 const scope = new URL(self.registration.scope);
 const prefix = `river-room-shell:${scope.pathname}:`;
-const cacheName = `${prefix}table-1.5.0`;
+const cacheName = `${prefix}table-1.6.0`;
 const manifest = new URL("offline.json", scope).href;
 const home = new URL("index.html", scope).href;
 

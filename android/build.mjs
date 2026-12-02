@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { access, mkdir, mkdtemp, readdir, readFile, rename, rm } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { assembleWeb } from "./web.mjs";
@@ -47,8 +47,16 @@ try {
     assembleWeb(join(assets, "table")),
     run(sdkTool("aapt2"), ["compile", "--dir", join(root, "app", "res"), "-o", resources]),
   ]);
-  await run(sdkTool("aapt2"), ["link", "-I", androidJar, "--manifest", manifest, "-A", assets,
+  await run(sdkTool("aapt2"), ["link", "-I", androidJar, "--manifest", manifest,
     "--java", generated, "-o", unsigned, resources]);
+  // Windows AAPT2 can store native separators under -A. Give AAPT explicit ZIP entry names.
+  const assetNames = (await readdir(assets, {recursive: true, withFileTypes: true}))
+    .filter(entry => entry.isFile())
+    .map(entry => relative(stage, join(entry.parentPath, entry.name)).split(sep).join("/"))
+    .sort();
+  for (let start = 0; start < assetNames.length; start += 100) {
+    await run(sdkTool("aapt"), ["add", unsigned, ...assetNames.slice(start, start + 100)], stage);
+  }
   const packageDir = join("com", "riverroom", "holdem");
   await run(javaTool("javac"), ["-encoding", "UTF-8", "--release", "8", "-classpath", androidJar, "-d", classes,
     join(generated, packageDir, "R.java"), join(root, "app", "java", packageDir, "MainActivity.java")]);
@@ -80,6 +88,7 @@ try {
   assert.ok(stdout.includes("package: name='com.riverroom.holdem' versionCode='" + code + "' versionName='" + version + "'"));
   assert.match(stdout, /launchable-activity: name='com\.riverroom\.holdem\.MainActivity'/);
   await run(sdkTool("zipalign"), ["-c", "4", candidate]);
+  await run(javaTool("java"), [join(root, "VerifyApkAssets.java"), candidate, assets]);
   const final = join(outputDir, outputName);
   await rename(candidate, final);
   console.log(final);

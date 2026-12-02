@@ -213,7 +213,7 @@ function setupFields(prefix) {
   for (const field of target.querySelectorAll("[data-field]")) field.id = prefix + "-" + field.dataset.field;
   const preset = byId(prefix + "-preset");
   const seats = byId(prefix + "-seats");
-  for (const [value, pace] of Object.entries(PACES)) preset.add(new Option(({ normal: "标准", relaxed: "休闲", fast: "快速", ranking: "排位节奏", wecup: "杯赛节奏" })[value] || pace.label, value));
+  for (const [value, pace] of Object.entries(PACES)) preset.add(new Option(({ normal: "标准", relaxed: "休闲（松桌）", fast: "快速", ranking: "排位节奏", wecup: "杯赛节奏" })[value] || pace.label, value));
   for (let count = 2; count <= 10; count++) seats.add(new Option(String(count), String(count)));
   seats.value = "10";
   const read = () => tableSetup(preset.value, Number(seats.value));
@@ -398,7 +398,11 @@ function continueGame(resumeRemaining = null) {
       table.act(type, total);
       continueGame();
     }
-    timer = setTimeout(takeTurn, 330 + motion.remaining);
+    // Pace the decision from the visible wager so timing never gives away a bot's cards.
+    const wager = table.legal().call;
+    const pressure = Math.min(1, wager / Math.max(table.blind * 4, table.pot - wager));
+    const thinking = table.seats[0].folded ? 170 : 220 + pressure * 400 + Math.random() * 180;
+    timer = setTimeout(takeTurn, thinking + motion.remaining);
   } else if (table.actor === 0 || table.ended && !table.matchOver) {
     const turn = table.actor === 0;
     const now = performance.now();
