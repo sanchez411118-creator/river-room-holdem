@@ -1,0 +1,95 @@
+name: Android release smoke test
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Public release tag (e.g. v1.6.0)
+        required: true
+        type: string
+      upgrade_from:
+        description: Optional public release to install first (e.g. v1.5.0)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+      PREVIOUS: ${{ inputs.upgrade_from }}
+      IMAGE: system-images;android-34;google_apis;x86_64
+      CERT: 61813a9507cf93e95ae9386ea853851c159662f0d922a941a1307e96f338b040
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Set up the Android SDK and KVM
+        run: |
+          test -c /dev/kvm
+          if ! test -w /dev/kvm; then sudo setfacl -m "u:$(id -un):rw" /dev/kvm; fi
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "emulator" "platform-tools" "build-tools;36.0.0" "$IMAGE"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n river-room -k "$IMAGE" --device pixel_2 <<< no
+
+      - name: Download and check the released APKs
+        working-directory: ${{ runner.temp }}
+        run: |
+          fetch_release() {
+            local tag="$1" apk="$2" tools="$ANDROID_HOME/build-tools/36.0.0"
+            [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || return 1
+            curl -fsSL --retry 3 --proto '=https' --proto-redir '=https' "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/River.Room.apk" -o "$apk" || return 1
+            "$tools/apksigner" verify --verbose --print-certs "$apk" > certificates.txt || return 1
+            grep -Fx "Signer #1 certificate SHA-256 digest: $CERT" certificates.txt || return 1
+            "$tools/aapt" dump badging "$apk" > manifest.txt || return 1
+            grep -F "package: name='com.riverroom.holdem'" manifest.txt | grep -F "versionName='${tag#v}'"
+          }
+          fetch_release "$TAG" release.apk
+          java "$GITHUB_WORKSPACE/android/VerifyApkAssets.java" release.apk
+          sha256sum release.apk
+          if [[ -z "$PREVIOUS" && "$TAG" == v1.6.0 ]]; then PREVIOUS=v1.5.0; fi
+          if [[ -n "$PREVIOUS" ]]; then fetch_release "$PREVIOUS" previous.apk; fi
+
+      - name: Install, launch and play through the native WebView
+        working-directory: ${{ runner.temp }}
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          "$ANDROID_HOME/emulator/emulator" -avd river-room -accel on -no-window -no-audio -no-boot-anim -no-snapshot -gpu software > emulator.log 2>&1 &
+          trap 'adb emu kill >/dev/null 2>&1 || true' EXIT
+          timeout 120 adb wait-for-device
+          timeout 360 bash -c 'until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]; do sleep 2; done'
+          adb shell wm size 720x1440
+          adb shell wm density 320
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          install_identity() {
+            adb shell dumpsys package com.riverroom.holdem > package.txt
+            local uid installed
+            uid=$(sed -nE 's/^[[:space:]]*(userId|appId)=([0-9]+).*/\2/p' package.txt | head -1)
+            installed=$(sed -nE 's/^[[:space:]]*firstInstallTime=(.*)/\1/p' package.txt | head -1)
+            [[ -n "$uid" && -n "$installed" ]] || return 1
+            echo "$uid $installed"
+          }
+          if [[ -f previous.apk ]]; then
+            adb install previous.apk
+            previous_identity=$(install_identity)
+          fi
+          adb install -r release.apk
+          if [[ -f previous.apk ]]; then
+            updated_identity=$(install_identity)
+            [[ "$previous_identity" == "$updated_identity" ]]
+            echo "Update preserved Android app ID and first-install time: $updated_identity"
+          fi
+          adb shell svc wifi disable
+          adb shell svc data disable
+          python3 "$GITHUB_WORKSPACE/android/smoke-release.py"
+
+      - name: Show emulator diagnostics on failure
+        if: failure()
+        working-directory: ${{ runner.temp }}
+        run: tail -n 70 emulator.log || true
